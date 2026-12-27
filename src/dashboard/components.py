@@ -1,4 +1,4 @@
-"""Reusable Streamlit presentation helpers."""
+﻿"""Reusable Streamlit presentation helpers."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -106,6 +106,116 @@ def apply_theme() -> None:
         unsafe_allow_html=True,
     )
 
+
+
+
+def apply_black_text_to_light_page() -> None:
+    """Keep text readable on the light login and prediction page surfaces."""
+    st.markdown(
+        """<style>
+        [data-testid="stAppViewContainer"] main p,
+        [data-testid="stAppViewContainer"] main h1,
+        [data-testid="stAppViewContainer"] main h2,
+        [data-testid="stAppViewContainer"] main h3,
+        [data-testid="stAppViewContainer"] main h4,
+        [data-testid="stAppViewContainer"] main label,
+        [data-testid="stAppViewContainer"] main label *,
+        [data-testid="stAppViewContainer"] main [data-testid="stMarkdownContainer"] *,
+        [data-testid="stAppViewContainer"] main [data-testid="stCaptionContainer"] *,
+        [data-testid="stAppViewContainer"] main [data-testid="stWidgetLabel"] *,
+        [data-testid="stAppViewContainer"] main .login-brand,
+        [data-testid="stAppViewContainer"] main .login-caption,
+        [data-testid="stAppViewContainer"] main .dashboard-kicker,
+        [data-testid="stAppViewContainer"] main .dashboard-title,
+        [data-testid="stAppViewContainer"] main .dashboard-subtitle {
+            color: #000000 !important;
+            -webkit-text-fill-color: #000000 !important;
+        }
+        [data-testid="stAppViewContainer"] main [data-testid="stAlert"],
+        [data-testid="stAppViewContainer"] main [data-testid="stAlert"] * {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details:not([open]) > summary,
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details:not([open]) > summary *,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details:not([open]) > summary,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details:not([open]) > summary *,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details:not([open]) > summary,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details:not([open]) > summary * {
+            color: #000000 !important;
+            -webkit-text-fill-color: #000000 !important;
+        }
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details[open] > summary,
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details[open] > summary *,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details[open] > summary,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details[open] > summary *,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details[open] > summary,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details[open] > summary * {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details[open] > summary:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details[open] > summary:hover *,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details[open] > summary:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details[open] > summary:hover *,
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details[open] > summary:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details[open] > summary *:hover {
+            color: #000000 !important;
+            -webkit-text-fill-color: #000000 !important;
+        }
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_submit_"] button,
+        [data-testid="stAppViewContainer"] main [class*="st-key-override_prediction_"] [data-testid="stFormSubmitButton"] button,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_submit_"] button,
+        [data-testid="stAppViewContainer"] main [class*="st-key-dismiss_prediction_"] [data-testid="stFormSubmitButton"] button,
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_submit_"] button,
+        [data-testid="stAppViewContainer"] main [class*="st-key-create_follow_up_"] [data-testid="stFormSubmitButton"] button,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_submit_"] button:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-override_prediction_"] [data-testid="stFormSubmitButton"] button:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_submit_"] button:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-dismiss_prediction_"] [data-testid="stFormSubmitButton"] button:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_submit_"] button:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-create_follow_up_"] [data-testid="stFormSubmitButton"] button:hover {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] button,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] button,
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] button,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] button:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] button:hover,
+        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] button:hover {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+        [data-testid="stAppViewContainer"] main input,
+        [data-testid="stAppViewContainer"] main textarea,
+        [data-testid="stAppViewContainer"] main [role="combobox"] {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+        [data-testid="stAppViewContainer"] main input:not([type="checkbox"]):not([type="radio"]),
+        [data-testid="stAppViewContainer"] main textarea,
+        [data-testid="stAppViewContainer"] main [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+            background-color: #222222 !important;
+            border-color: #777777 !important;
+        }
+        [data-testid="stAppViewContainer"] main input::placeholder,
+        [data-testid="stAppViewContainer"] main textarea::placeholder {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            opacity: 1 !important;
+        }
+        [data-testid="stAppViewContainer"] main [data-testid="stSelectbox"] [data-baseweb="select"] > div > div > div:first-child,
+        [data-testid="stAppViewContainer"] [data-testid="stSelectbox"] [role="option"],
+        [data-testid="stAppViewContainer"] [data-testid="stSelectbox"] [role="listbox"] *,
+        [data-testid="stAppViewContainer"] [data-testid="stSelectboxVirtualDropdown"] * {
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+            background-color: #222222 !important;
+        }
+        </style>""",
+        unsafe_allow_html=True,
+    )
 
 
 def page_heading(title: str, subtitle: str, section: str = "STUDENT SUCCESS") -> None:
@@ -310,7 +420,7 @@ def decision_support_notice() -> None:
     st.info("Outcome information is for human review and decision support. It is not an automatic decision about any student.")
 
 
-def prediction_result(prediction: Mapping[str, Any]) -> None:
+def prediction_result(prediction: Mapping[str, Any], chart_instance: str = "main") -> None:
     """Render backend prediction values using the dashboard chart styling."""
     outcome = prediction.get("predicted_outcome")
     outcome = outcome.strip() if isinstance(outcome, str) and outcome.strip() else "Outcome unavailable"
@@ -366,7 +476,23 @@ def prediction_result(prediction: Mapping[str, Any]) -> None:
             fig.update_xaxes(tickfont=dict(color="#000000"), title_font=dict(color="#000000"))
             fig.update_yaxes(tickfont=dict(color="#000000"), title_font=dict(color="#000000"))
             fig.update_traces(textfont=dict(color="#000000"))
-            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+            prediction_id = prediction.get("prediction_id")
+            if not isinstance(prediction_id, str) or not prediction_id.strip():
+                prediction_id = f"{prediction.get('student_id', 'unknown')}_{prediction.get('generated_at', 'unknown')}"
+            safe_identity = "".join(
+                character if character.isalnum() or character in "-_" else "_"
+                for character in prediction_id
+            )
+            safe_instance = "".join(
+                character if character.isalnum() or character in "-_" else "_"
+                for character in chart_instance
+            )
+            st.plotly_chart(
+                fig,
+                use_container_width=True,
+                config={"displayModeBar": False, "responsive": True},
+                key=f"prediction_probabilities_{safe_instance}_{safe_identity}",
+            )
         else:
             st.info("The API response did not include valid outcome probabilities to chart.")
 
@@ -374,7 +500,7 @@ def prediction_result(prediction: Mapping[str, Any]) -> None:
         model_version = model_version.strip() if isinstance(model_version, str) and model_version.strip() else "Not available"
         generated_at = prediction.get("generated_at")
         try:
-            prediction_date = datetime.fromisoformat(generated_at.replace("Z", "+00:00")).strftime("%d/%m/%Y")
+            prediction_date = datetime.fromisoformat(generated_at.replace("Z", "+00:00")).strftime("%d/%m/%Y %H:%M")
         except (AttributeError, ValueError):
             prediction_date = "Not available"
         details = st.columns(2)
@@ -383,31 +509,40 @@ def prediction_result(prediction: Mapping[str, Any]) -> None:
 
 
 def prediction_review_summary(prediction: Mapping[str, Any]) -> None:
-    """Show the separate Advisor review without relabeling the original prediction."""
+    """Show Advisor review fields separately from the unchanged model prediction."""
     review = prediction.get("review")
-    st.markdown("#### Advisor Review")
+    st.markdown("#### HUMAN REVIEW")
     if not isinstance(review, Mapping):
-        st.info("Human review: Pending. The original model prediction is shown above.")
+        st.info("Review status: Pending. No Advisor review has been recorded.")
         return
 
     action = review.get("action")
-    action = action if isinstance(action, str) else "Unavailable"
+    action = action.strip() if isinstance(action, str) and action.strip() else "Unavailable"
     reviewed_outcome = review.get("human_reviewed_outcome")
     if isinstance(reviewed_outcome, str) and reviewed_outcome.strip():
-        outcome_label = reviewed_outcome
+        outcome_label = reviewed_outcome.strip()
     elif action == "Dismissed":
-        outcome_label = "None (dismissed)"
+        outcome_label = "None - no reviewed outcome was assigned"
+    elif action == "Accepted":
+        outcome_label = "Original model prediction accepted; no replacement outcome assigned"
     else:
-        outcome_label = "Unavailable"
-    review_reason = review.get("reason")
+        outcome_label = "Not available"
 
-    review_columns = st.columns(2)
-    review_columns[0].metric("Review action", action)
-    review_columns[1].metric("Human-reviewed outcome", outcome_label)
-    if isinstance(review_reason, str) and review_reason.strip():
-        st.caption(f"Advisor reason: {review_reason}")
-    st.caption("The model prediction and its probabilities remain unchanged by this review.")
+    reason = review.get("reason")
+    reviewed_at = review.get("reviewed_at")
+    if isinstance(reviewed_at, str) and reviewed_at.strip():
+        try:
+            reviewed_at = datetime.fromisoformat(reviewed_at.replace("Z", "+00:00")).strftime("%d/%m/%Y %H:%M")
+        except ValueError:
+            pass
+    else:
+        reviewed_at = "Not available"
 
+    st.markdown(f"**Review status:** {action}")
+    st.markdown(f"**Reviewed outcome:** {outcome_label}")
+    st.markdown("**Advisor reason:**")
+    st.write(reason.strip() if isinstance(reason, str) and reason.strip() else "No reason recorded.")
+    st.markdown(f"**Review timestamp:** {reviewed_at}")
 
 def prediction_explanation(prediction: Mapping[str, Any]) -> None:
     """Render the saved SHAP factors returned with a prediction."""
@@ -476,11 +611,12 @@ def prediction_explanation(prediction: Mapping[str, Any]) -> None:
                 contribution_col.metric("SHAP Contribution", f"{contribution:+.4f}")
                 if contribution > 0:
                     direction_col.success(
-                        f"↑ Raises the chance of {predicted_outcome} ({percentage_points:+.2f} percentage points)"
+                        f"â†‘ Raises the chance of {predicted_outcome} ({percentage_points:+.2f} percentage points)"
                     )
                 elif contribution < 0:
                     direction_col.error(
-                        f"↓ Lowers the chance of {predicted_outcome} ({percentage_points:+.2f} percentage points)"
+                        f"â†“ Lowers the chance of {predicted_outcome} ({percentage_points:+.2f} percentage points)"
                     )
                 else:
-                    direction_col.info("→ No change")
+                    direction_col.info("â†’ No change")
+

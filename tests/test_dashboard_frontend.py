@@ -153,11 +153,10 @@ def test_review_and_follow_up_api_calls_without_token_are_rejected(monkeypatch):
 def test_prediction_review_summary_labels_model_and_human_outcomes_separately(monkeypatch):
     headings = []
     messages = []
-    metrics = []
+    rendered = []
     monkeypatch.setattr(components.st, "markdown", headings.append)
     monkeypatch.setattr(components.st, "info", messages.append)
-    monkeypatch.setattr(components.st, "caption", Mock())
-    monkeypatch.setattr(components.st, "columns", lambda count: [Mock(metric=lambda *args: metrics.append(args)) for _ in range(count)])
+    monkeypatch.setattr(components.st, "write", rendered.append)
 
     components.prediction_review_summary({
         "predicted_outcome": "Dropout",
@@ -165,14 +164,15 @@ def test_prediction_review_summary_labels_model_and_human_outcomes_separately(mo
             "action": "Overridden",
             "human_reviewed_outcome": "Graduate",
             "reason": "Reviewed evidence",
+            "reviewed_at": "2026-12-27T12:34:00Z",
         },
     })
 
-    assert headings == ["#### Advisor Review"]
-    assert metrics == [
-        ("Review action", "Overridden"),
-        ("Human-reviewed outcome", "Graduate"),
-    ]
+    assert headings[0] == "#### HUMAN REVIEW"
+    assert "**Review status:** Overridden" in headings
+    assert "**Reviewed outcome:** Graduate" in headings
+    assert "**Review timestamp:** 27/12/2026 12:34" in headings
+    assert rendered == ["Reviewed evidence"]
     assert not messages
 
 
@@ -182,16 +182,31 @@ def test_prediction_review_summary_shows_pending_without_changing_model_output(m
     monkeypatch.setattr(components.st, "markdown", headings.append)
     monkeypatch.setattr(components.st, "info", messages.append)
 
+    components.prediction_review_summary({"predicted_outcome": "Dropout", "review": None})
+
+    assert headings == ["#### HUMAN REVIEW"]
+    assert messages == ["Review status: Pending. No Advisor review has been recorded."]
+
+
+def test_prediction_review_summary_marks_dismissed_outcome_unassigned(monkeypatch):
+    headings = []
+    rendered = []
+    monkeypatch.setattr(components.st, "markdown", headings.append)
+    monkeypatch.setattr(components.st, "write", rendered.append)
+
     components.prediction_review_summary({
         "predicted_outcome": "Dropout",
-        "review": None,
+        "review": {
+            "action": "Dismissed",
+            "human_reviewed_outcome": None,
+            "reason": "Insufficient evidence",
+            "reviewed_at": "2026-12-27T12:34:00Z",
+        },
     })
 
-    assert headings == ["#### Advisor Review"]
-    assert messages == [
-        "Human review: Pending. The original model prediction is shown above."
-    ]
-
+    assert "**Review status:** Dismissed" in headings
+    assert "**Reviewed outcome:** None - no reviewed outcome was assigned" in headings
+    assert rendered == ["Insufficient evidence"]
 
 def test_outcome_charts_use_real_counts_and_show_percentages(monkeypatch):
     rendered = []

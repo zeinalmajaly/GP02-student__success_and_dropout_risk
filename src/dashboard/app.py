@@ -1,13 +1,14 @@
 ﻿"""Streamlit login, dashboard, student list, and profile views."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import streamlit as st
 
 from src.dashboard.api_client import APIClient, APIError, DEFAULT_API_BASE_URL
 from src.dashboard.components import (
+    apply_black_text_to_light_page,
     apply_theme,
     decision_support_notice,
     global_feature_importance_chart,
@@ -122,7 +123,7 @@ def remember_prediction_history(records: list[dict], user_id: int) -> None:
 
 
 def render_prediction_review(client: APIClient, history: list[dict[str, object]]) -> None:
-    """Render original prediction data and the selected Advisor review separately."""
+    """Render immutable model output and Advisor review controls separately."""
     valid_history = [
         item for item in history
         if isinstance(item, dict)
@@ -137,7 +138,7 @@ def render_prediction_review(client: APIClient, history: list[dict[str, object]]
         "Prediction to review",
         [item["prediction_id"] for item in valid_history],
         format_func=lambda value: next(
-            f"{value} — original model prediction: "
+            f"{value} - original model prediction: "
             f"{next_item.get('predicted_outcome', 'Unavailable')}"
             for next_item in valid_history
             if next_item.get("prediction_id") == value
@@ -145,48 +146,138 @@ def render_prediction_review(client: APIClient, history: list[dict[str, object]]
         key="prediction_review_selector",
     )
     selected = next(item for item in valid_history if item["prediction_id"] == selected_id)
-    prediction_result(selected)
+
+    # Always render the stored model response as its own, read-only section.
+    prediction_result(selected, chart_instance="review")
     prediction_review_summary(selected)
+
+    feedback_key = f"prediction_review_feedback_{selected_id}"
+    feedback = st.session_state.pop(feedback_key, None)
+    if isinstance(feedback, dict):
+        message = feedback.get("message")
+        level = feedback.get("level")
+        if isinstance(message, str) and message:
+            if level == "warning":
+                st.warning(message)
+            elif level == "error":
+                st.error(message)
+            else:
+                st.success(message)
 
     if st.session_state.user.get("role") != "Advisor" or isinstance(selected.get("review"), dict):
         return
 
-    action = st.radio(
-        "Advisor decision",
-        ["Accept", "Override", "Dismiss"],
-        horizontal=True,
-        key=f"review_action_{selected_id}",
-    )
-    outcome = None
-    reason = None
-    if action == "Override":
-        outcome = st.selectbox(
-            "Human-reviewed outcome",
-            ["Dropout", "Enrolled", "Graduate"],
-            key=f"review_outcome_{selected_id}",
-        )
-        reason = st.text_area("Reason for override", key=f"review_reason_{selected_id}")
-    elif action == "Dismiss":
-        reason = st.text_area("Reason for dismissal", key=f"review_reason_{selected_id}")
+    st.markdown("#### Advisor Review Actions")
+    lock_key = f"prediction_review_in_flight_{selected_id}"
+    review_in_flight = bool(st.session_state.get(lock_key, False))
 
-    if st.button("Save Advisor Review", key=f"save_review_{selected_id}"):
+    def submit_review(action: str, outcome: str | None = None, reason: str | None = None) -> None:
+        if st.session_state.get(lock_key, False):
+            return
+        st.session_state[lock_key] = True
         try:
-            if action == "Accept":
+            if action == "Accepted":
                 client.accept_prediction(selected_id)
-            elif action == "Override":
+            elif action == "Overridden":
                 client.override_prediction(selected_id, outcome or "", reason or "")
             else:
                 client.dismiss_prediction(selected_id, reason or "")
-            st.success("Advisor review saved. The original model prediction was preserved.")
+            st.session_state[lock_key] = False
+            st.session_state[feedback_key] = {
+                "level": "success",
+                "message": "Advisor review saved. The original model prediction was preserved.",
+            }
             st.rerun()
         except APIError as exc:
-            show_api_error(exc, "save this Advisor review")
+            st.session_state[lock_key] = False
+            if exc.status_code == 400 or exc.status_code == 422:
+                st.error(f"The review request was rejected: {exc}")
+            elif exc.status_code == 403:
+                st.error("Your account is not authorized to review this prediction.")
+            elif exc.status_code == 404:
+                st.error("This prediction could not be found. Refresh the student prediction history.")
+            elif exc.status_code == 409:
+                st.session_state[feedback_key] = {
+                    "level": "warning",
+                    "message": "This prediction was already reviewed. The latest review has been loaded.",
+                }
+                st.rerun()
+            else:
+                show_api_error(exc, "save this Advisor review")
+
+    if st.button(
+        "Accept original prediction",
+        key=f"accept_prediction_{selected_id}",
+        type="primary",
+        disabled=review_in_flight,
+    ):
+        submit_review("Accepted")
+
+    with st.expander("Override prediction", expanded=False, key=f"review_override_expander_{selected_id}"):
+        with st.form(f"override_prediction_{selected_id}"):
+            outcome = st.selectbox(
+                "Human-reviewed outcome",
+                ["Dropout", "Enrolled", "Graduate"],
+                key=f"review_outcome_{selected_id}",
+            )
+            reason = st.text_area(
+                "Reason for override (required)",
+                max_chars=4000,
+                key=f"review_reason_{selected_id}",
+            )
+            override_submitted = st.form_submit_button(
+                "Override", disabled=review_in_flight, key=f"review_override_submit_{selected_id}"
+            )
+        if override_submitted:
+            clean_reason = reason.strip()
+            if not clean_reason:
+                st.error("Enter a reason before submitting the override.")
+            else:
+                submit_review("Overridden", outcome=outcome, reason=clean_reason)
+
+    with st.expander("Dismiss prediction", expanded=False, key=f"review_dismiss_expander_{selected_id}"):
+        with st.form(f"dismiss_prediction_{selected_id}"):
+            dismissal_reason = st.text_area(
+                "Reason for dismissal (required)",
+                max_chars=4000,
+                key=f"dismiss_reason_{selected_id}",
+            )
+            dismiss_submitted = st.form_submit_button(
+                "Dismiss", disabled=review_in_flight, key=f"review_dismiss_submit_{selected_id}"
+            )
+        if dismiss_submitted:
+            clean_reason = dismissal_reason.strip()
+            if not clean_reason:
+                st.error("Enter a reason before dismissing the prediction.")
+            else:
+                submit_review("Dismissed", reason=clean_reason)
+
+def _format_follow_up_timestamp(value: object) -> str:
+    """Format API timestamps while keeping malformed values visible for debugging."""
+    if not isinstance(value, str) or not value.strip():
+        return "Not available"
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).strftime("%d %b %Y, %H:%M")
+    except ValueError:
+        return value
+
+
+def _follow_up_assignee_label(assignee_user_id: object, current_user: dict[str, object]) -> str:
+    """Resolve the signed-in assignee locally; the API exposes IDs for other users."""
+    if not isinstance(assignee_user_id, int) or isinstance(assignee_user_id, bool):
+        return "Not available"
+    if assignee_user_id == current_user.get("id"):
+        name = current_user.get("full_name") or current_user.get("email")
+        if isinstance(name, str) and name.strip():
+            return name
+    return f"User #{assignee_user_id} (name unavailable)"
 
 
 def render_follow_up_workflow(
     client: APIClient,
     student_id: str,
     history: list[dict[str, object]],
+    student_info: dict[str, object] | None = None,
 ) -> None:
     """Display follow-up history and expose the Advisor create action."""
     st.markdown("### Advisor Follow-Ups")
@@ -196,79 +287,173 @@ def render_follow_up_workflow(
         show_api_error(exc, "load this student's follow-up history")
         follow_ups = []
 
+    notice_key = f"follow_up_notice_{student_id}"
+    notice = st.session_state.pop(notice_key, None)
+    if isinstance(notice, str) and notice:
+        st.success(notice)
+
+    current_user = st.session_state.user
+    status_indicators = {
+        "Open": "\U0001f7e2 Open",
+        "In progress": "\U0001f535 In Progress",
+        "Resolved": "\U0001f7e3 Resolved",
+        "Closed": "\u26ab Closed",
+    }
+    next_status = {
+        "Open": "In progress",
+        "In progress": "Resolved",
+        "Resolved": "Closed",
+    }
+
     if follow_ups:
         for action in follow_ups:
-            with st.expander(f"{action.get('action_type', 'Follow-up')} — {action.get('status', 'Unknown')}"):
-                st.caption(f"Due: {action.get('due_date', 'Not available')}")
+            action_id = action.get("action_id")
+            status = action.get("status")
+            action_type = action.get("action_type", "Follow-up")
+            with st.expander(f"{action_type} - {status or 'Unknown'}"):
+                st.markdown(f"**Current status:** {status_indicators.get(status, '[UNKNOWN] Unknown')}")
+                details_left, details_right = st.columns(2)
+                details_left.caption(f"Created: {_format_follow_up_timestamp(action.get('created_at'))}")
+                details_left.caption(f"Due: {action.get('due_date', 'Not available')}")
+                details_right.caption(
+                    f"Assigned to: {_follow_up_assignee_label(action.get('assignee_user_id'), current_user)}"
+                )
                 if action.get("prediction_id"):
-                    st.caption(f"Linked prediction: {action['prediction_id']}")
-                for entry in action.get("history", []):
-                    note = entry.get("note")
-                    if isinstance(note, str) and note.strip():
-                        st.write(f"{entry.get('changed_at', '')}: {note}")
-                if st.session_state.user.get("role") == "Advisor" and action.get("status") != "Closed":
-                    next_status = {
-                        "Open": "In progress",
-                        "In progress": "Resolved",
-                        "Resolved": "Closed",
-                    }.get(action.get("status"))
-                    with st.form(f"update_follow_up_{action.get('action_id')}"):
-                        note_update = st.text_area("Add a follow-up note")
-                        status_options = ["No status change"]
-                        if next_status:
-                            status_options.append(next_status)
+                    details_right.caption(f"Linked prediction: {action['prediction_id']}")
+
+                history_entries = action.get("history", [])
+                if isinstance(history_entries, list) and history_entries:
+                    st.markdown("**Notes and status history**")
+                    for entry in history_entries:
+                        if not isinstance(entry, dict):
+                            continue
+                        event_type = entry.get("event_type")
+                        changed_at = _format_follow_up_timestamp(entry.get("changed_at"))
+                        changed_by = _follow_up_assignee_label(
+                            entry.get("changed_by_user_id"), current_user
+                        )
+                        if event_type == "CREATED":
+                            event_label = "Follow-up created"
+                        elif event_type == "STATUS_CHANGED":
+                            old_status = entry.get("old_status") or "Unknown"
+                            new_status = entry.get("new_status") or "Unknown"
+                            event_label = f"Status changed: {old_status} -> {new_status}"
+                        elif event_type == "NOTE_ADDED":
+                            event_label = "Note added"
+                        else:
+                            event_label = str(event_type or "Follow-up updated")
+                        st.caption(f"{changed_at} | {event_label} | by {changed_by}")
+                        note = entry.get("note")
+                        if isinstance(note, str) and note.strip():
+                            st.write(note)
+                else:
+                    st.caption("No status history is available.")
+
+                if current_user.get("role") == "Advisor" and status in next_status:
+                    with st.form(f"update_follow_up_{action_id}"):
+                        st.caption(f"Next status: {status_indicators[next_status[status]]}")
+                        note_update = st.text_area(
+                            "Add a note (optional)",
+                            max_chars=4000,
+                            key=f"follow_up_note_{action_id}",
+                        )
+                        status_options = ["No status change", next_status[status]]
                         status_choice = st.selectbox(
                             "Status update",
                             status_options,
-                            key=f"follow_up_status_{action.get('action_id')}",
+                            key=f"follow_up_status_{action_id}",
                         )
-                        submitted = st.form_submit_button("Save follow-up update")
+                        submitted = st.form_submit_button("Save follow-up update", type="primary")
                     if submitted:
-                        try:
-                            client.update_follow_up(
-                                action["action_id"],
-                                note=note_update or None,
-                                status=None if status_choice == "No status change" else status_choice,
-                            )
-                            st.success("Follow-up updated.")
-                            st.rerun()
-                        except APIError as exc:
-                            show_api_error(exc, "update this follow-up")
+                        clean_note = note_update.strip()
+                        selected_status = None if status_choice == "No status change" else status_choice
+                        if not clean_note and selected_status is None:
+                            st.error("Add a note or select the available next status.")
+                        else:
+                            try:
+                                client.update_follow_up(
+                                    action_id,
+                                    note=clean_note or None,
+                                    status=selected_status,
+                                )
+                                st.session_state[notice_key] = "Follow-up updated successfully."
+                                st.rerun()
+                            except APIError as exc:
+                                show_api_error(exc, "update this follow-up")
     else:
         st.info("No follow-up actions are recorded for this student.")
 
     if st.session_state.user.get("role") != "Advisor":
         return
+
     predictions = [
         item for item in history
         if isinstance(item.get("prediction_id"), str)
     ]
-    with st.expander("Record a follow-up action"):
+    current_user = st.session_state.user
+    assignee_labels: dict[int, str] = {}
+    current_user_id = current_user.get("id")
+    if isinstance(current_user_id, int) and not isinstance(current_user_id, bool):
+        current_name = current_user.get("full_name") or current_user.get("email") or f"User #{current_user_id}"
+        assignee_labels[current_user_id] = f"{current_name} (signed-in Advisor)"
+    for follow_up in follow_ups:
+        assignee_id = follow_up.get("assignee_user_id")
+        if isinstance(assignee_id, int) and not isinstance(assignee_id, bool):
+            assignee_labels.setdefault(assignee_id, f"Existing assignee (user #{assignee_id})")
+    assignee_options = [None, *sorted(assignee_labels)]
+
+    with st.expander("Create a follow-up", expanded=False, key=f"follow_up_create_expander_{student_id}"):
+        student_info = student_info or {}
+        student_name = student_info.get("synthetic_name") or "Name unavailable"
+        course = student_info.get("course") or "Not available"
+        st.caption(f"Student: {student_name} · ID: {student_id} · Course: {course}")
+        st.info(
+            "The API has no assignee directory. Choose from the signed-in Advisor or IDs "
+            "already present in this student's follow-up history. The API will validate that "
+            "the selected account is active."
+        )
         with st.form(f"create_follow_up_{student_id}"):
-            action_type = st.text_input("Action type")
-            note = st.text_area("Initial note")
+            action_type = st.text_input("Follow-up action type *", max_chars=100)
+            note = st.text_area("Notes *", max_chars=4000)
             due_date = st.date_input("Due date", value=date.today())
+            assignee_id = st.selectbox(
+                "Assignee *",
+                assignee_options,
+                format_func=lambda value: "Select an assignee" if value is None else assignee_labels[value],
+                key=f"follow_up_assignee_{student_id}",
+            )
             prediction_options = [None, *[item["prediction_id"] for item in predictions]]
             prediction_id = st.selectbox(
                 "Linked prediction (optional)",
                 prediction_options,
                 format_func=lambda value: "No linked prediction" if value is None else value,
+                key=f"follow_up_prediction_{student_id}",
             )
-            submitted = st.form_submit_button("Create follow-up")
+            submitted = st.form_submit_button(
+                "Create follow-up", type="primary", key=f"follow_up_create_submit_{student_id}"
+            )
+
         if submitted:
-            try:
-                client.create_follow_up(
-                    student_id,
-                    assignee_user_id=int(st.session_state.user["id"]),
-                    action_type=action_type,
-                    note=note,
-                    due_date=due_date.isoformat(),
-                    prediction_id=prediction_id,
-                )
-                st.success("Follow-up created.")
-                st.rerun()
-            except APIError as exc:
-                show_api_error(exc, "create this follow-up")
+            if not action_type.strip():
+                st.error("Enter a follow-up action type.")
+            elif not note.strip():
+                st.error("Enter a note. The API requires an initial note.")
+            elif assignee_id is None:
+                st.error("Select an assignee before creating the follow-up.")
+            else:
+                try:
+                    client.create_follow_up(
+                        student_id,
+                        assignee_user_id=assignee_id,
+                        action_type=action_type.strip(),
+                        note=note.strip(),
+                        due_date=due_date.isoformat(),
+                        prediction_id=prediction_id,
+                    )
+                    st.session_state[notice_key] = "Follow-up created successfully."
+                    st.rerun()
+                except APIError as exc:
+                    show_api_error(exc, "create this follow-up")
 
 def change_student_page(delta: int) -> None:
     st.session_state.students_current_page = max(1, st.session_state.students_current_page + delta)
@@ -293,6 +478,7 @@ def display_feature_section(title: str, fields: list[tuple[str, str]], features:
             columns[index % 2].metric(label, shown_value)
 
 if not st.session_state.user or not st.session_state.access_token:
+    apply_black_text_to_light_page()
     with st.sidebar:
         st.markdown("## 🎓 Student Success")
         st.caption("Authorized Advisor and Administrator access")
@@ -569,6 +755,7 @@ elif page == "Student Profile":
         except APIError as exc:
             show_api_error(exc, "load this student profile")
 elif page == "Student Prediction":
+    apply_black_text_to_light_page()
     page_heading(
         "Student Prediction",
         "Generate an academic outcome prediction for a selected student.",
@@ -679,7 +866,9 @@ elif page == "Student Prediction":
 
                     st.markdown("### Prediction Review")
                     render_prediction_review(client, saved_history)
-                    render_follow_up_workflow(client, selected_student_id, saved_history)
+                    render_follow_up_workflow(
+                        client, selected_student_id, saved_history, student_by_id.get(selected_student_id)
+                    )
         history_title, clear_col = st.columns([4, 1])
         history_title.markdown("### Prediction History")
         if selected_student_id is None:
