@@ -164,6 +164,8 @@ The loader verifies the artifact SHA-256 against sibling metadata and evaluation
 
 ## 10. Limitations
 
+See the [v0.5.0 technical guide to intended use and limitations](v0.5.0_model_limitations.md). For generated reports using `student-outcome-v0.2.0`, include the [standalone advisor summary](v0.5.0_advisor_summary.md) with its model identifier and notice intact.
+
 The dataset is historical and comes from a particular higher-education setting. Its outcome prevalence, policies, programs, and feature meanings may not transfer to another cohort or institution. The target and available fields constrain the prediction landmark; removing second-semester fields may reduce apparent performance while making the timing more defensible. Sensitive-feature exclusion does not prevent proxy discrimination. Class imbalance can make aggregate scores hide poor recall for a smaller class. No model score establishes causation, a student's future, or whether a particular intervention will help. The prototype has no prospective validation, deployment monitoring, or authority to make decisions.
 
 ## 11. Requirement links
