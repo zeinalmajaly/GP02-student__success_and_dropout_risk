@@ -159,6 +159,11 @@ class APIClient:
             json={"note": note, "status": status},
         )
 
+    def model_performance(self, model_version_id: str) -> dict[str, Any]:
+        """Fetch the saved performance for the version shown in a report."""
+        self._require_token()
+        return self._request("GET", f"/models/{model_version_id}/performance")
+
     def global_feature_importance(self, model_version_id: str) -> dict[str, Any]:
         self._require_token()
         return self._request("GET", f"/models/{model_version_id}/feature-importance")

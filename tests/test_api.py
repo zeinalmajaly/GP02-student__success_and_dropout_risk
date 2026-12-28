@@ -245,6 +245,28 @@ def test_student_explanation_returns_latest_saved_prediction_for_advisor_and_adm
     assert unauthenticated.status_code == 401
 
 
+def test_model_performance_requires_registered_version_and_sign_in(api_client):
+    version = "student-outcome-v0.2.0"
+    url = f"/models/{version}/performance"
+    assert api_client.get(url).status_code == 401
+    advisor = login_headers(api_client, "advisor@example.test", "advisor-pass")
+    admin = login_headers(api_client, "admin@example.test", "admin-pass")
+    assert api_client.get(url, headers=advisor).status_code == 404
+    with get_connection() as connection:
+        publish_model(MODEL_METADATA, connection)
+        register_model_version(
+            connection, model_version_id="wrong-version",
+            artifact_path=str(MODEL_METADATA.with_name("model.joblib")), intended_use="Test",
+        )
+    for headers in (advisor, admin):
+        response = api_client.get(url, headers=headers)
+        assert response.status_code == 200
+        assert response.json()["model_version_id"] == version
+        assert response.json()["held_out_test"]["metrics"]["samples"] == 664
+        assert "artifact_path" not in response.text
+    assert api_client.get("/models/wrong-version/performance", headers=admin).status_code == 503
+
+
 def test_global_feature_importance_endpoint_returns_versioned_summary(
     api_client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

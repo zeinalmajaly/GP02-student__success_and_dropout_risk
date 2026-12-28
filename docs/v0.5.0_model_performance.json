@@ -1,0 +1,228 @@
+{
+  "model_name": "student-outcome",
+  "model_version_id": "student-outcome-v0.2.0",
+  "algorithm": "RandomForestClassifier",
+  "artifact_sha256": "8e1206e822c759e2fa62d9e6fbba9c038aa964d7a3a61d01e5459d1d7a2f462b",
+  "dataset": {
+    "name": "Predict Students' Dropout and Academic Success",
+    "source": "UCI Machine Learning Repository dataset 697, local CSV",
+    "records": 4424,
+    "uci_dataset_id": 697,
+    "sha256": "a1b1a6531bbb93a5c7fdf0093b47172776652a4ffb12342fb79655c85b74801b"
+  },
+  "evaluation_generated_at": "2026-12-19T20:37:10.512088+00:00",
+  "methodology": {
+    "split_method": "two-stage train_test_split with stratify=Target",
+    "random_seed": 42,
+    "split_sizes": {
+      "test": 664,
+      "train": 3096,
+      "validation": 664
+    },
+    "split_proportions": {
+      "test": 0.15,
+      "train": 0.7,
+      "validation": 0.15
+    },
+    "selection_rule": "Choose the candidate with the highest validation macro-F1. Break an exact macro-F1 tie using higher validation Dropout recall. If both metrics tie, choose Logistic Regression as the simpler model. The test set is not used for selection or tuning.",
+    "final_fit_partitions": [
+      "train",
+      "validation"
+    ]
+  },
+  "training": {
+    "metrics": null,
+    "unavailable_reason": "Training scores were not recorded."
+  },
+  "validation": {
+    "baseline": "logistic_regression",
+    "selected": "random_forest",
+    "candidates": {
+      "logistic_regression": {
+        "samples": 664,
+        "accuracy": 0.7409638554216867,
+        "macro_f1": 0.6575482799610534,
+        "weighted_f1": 0.7270412762279698,
+        "per_class": {
+          "Dropout": {
+            "precision": 0.7560975609756098,
+            "recall": 0.7276995305164319,
+            "f1_score": 0.7416267942583732,
+            "support": 213
+          },
+          "Enrolled": {
+            "precision": 0.4936708860759494,
+            "recall": 0.3277310924369748,
+            "f1_score": 0.3939393939393939,
+            "support": 119
+          },
+          "Graduate": {
+            "precision": 0.7842105263157895,
+            "recall": 0.8975903614457831,
+            "f1_score": 0.8370786516853933,
+            "support": 332
+          }
+        },
+        "confusion_matrix": {
+          "actual_rows": [
+            "Dropout",
+            "Enrolled",
+            "Graduate"
+          ],
+          "predicted_columns": [
+            "Dropout",
+            "Enrolled",
+            "Graduate"
+          ],
+          "values": [
+            [
+              155,
+              21,
+              37
+            ],
+            [
+              35,
+              39,
+              45
+            ],
+            [
+              15,
+              19,
+              298
+            ]
+          ]
+        }
+      },
+      "random_forest": {
+        "samples": 664,
+        "accuracy": 0.7349397590361446,
+        "macro_f1": 0.6665774973698504,
+        "weighted_f1": 0.7281858913875158,
+        "per_class": {
+          "Dropout": {
+            "precision": 0.7475247524752475,
+            "recall": 0.7089201877934272,
+            "f1_score": 0.727710843373494,
+            "support": 213
+          },
+          "Enrolled": {
+            "precision": 0.48484848484848486,
+            "recall": 0.40336134453781514,
+            "f1_score": 0.44036697247706424,
+            "support": 119
+          },
+          "Graduate": {
+            "precision": 0.7961432506887053,
+            "recall": 0.8704819277108434,
+            "f1_score": 0.8316546762589928,
+            "support": 332
+          }
+        },
+        "confusion_matrix": {
+          "actual_rows": [
+            "Dropout",
+            "Enrolled",
+            "Graduate"
+          ],
+          "predicted_columns": [
+            "Dropout",
+            "Enrolled",
+            "Graduate"
+          ],
+          "values": [
+            [
+              151,
+              21,
+              41
+            ],
+            [
+              38,
+              48,
+              33
+            ],
+            [
+              13,
+              30,
+              289
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "held_out_test": {
+    "selected": "random_forest",
+    "metrics": {
+      "samples": 664,
+      "accuracy": 0.7560240963855421,
+      "macro_f1": 0.6806652527911853,
+      "weighted_f1": 0.7485810673585083,
+      "per_class": {
+        "Dropout": {
+          "precision": 0.780952380952381,
+          "recall": 0.7663551401869159,
+          "f1_score": 0.7735849056603774,
+          "support": 214
+        },
+        "Enrolled": {
+          "precision": 0.4639175257731959,
+          "recall": 0.37815126050420167,
+          "f1_score": 0.4166666666666667,
+          "support": 119
+        },
+        "Graduate": {
+          "precision": 0.8207282913165266,
+          "recall": 0.8851963746223565,
+          "f1_score": 0.8517441860465116,
+          "support": 331
+        }
+      },
+      "confusion_matrix": {
+        "actual_rows": [
+          "Dropout",
+          "Enrolled",
+          "Graduate"
+        ],
+        "predicted_columns": [
+          "Dropout",
+          "Enrolled",
+          "Graduate"
+        ],
+        "values": [
+          [
+            164,
+            29,
+            21
+          ],
+          [
+            31,
+            45,
+            43
+          ],
+          [
+            15,
+            23,
+            293
+          ]
+        ]
+      }
+    },
+    "baseline_metrics": null,
+    "unavailable_reason": "Only the selected model was evaluated on the held-out test set."
+  },
+  "performance_weaknesses": [
+    "Enrolled has the lowest held-out recall. Aggregate scores hide this weakness.",
+    "Random Forest had lower validation Dropout recall than Logistic Regression.",
+    "Subgroup fairness and probability calibration were not evaluated."
+  ],
+  "limitations": [
+    "The data is historical and represents a particular higher-education setting.",
+    "Performance may not generalize to other institutions, policies, or cohorts.",
+    "The outcome classes are imbalanced; aggregate metrics can hide weaker class recall.",
+    "Gender, nationality, marital status, and age at enrollment are excluded from prediction, but proxy effects may remain.",
+    "The end-of-first-semester prediction landmark may not match every feature's real-world availability in the source records.",
+    "Predicted probabilities are not claimed to be calibrated individual risks.",
+    "The model has no prospective validation or deployment monitoring."
+  ],
+  "intended_use": "Decision-support information for authorized staff to review alongside student context. It is not an automatic decision about a student."
+}

@@ -139,6 +139,29 @@ Administrator clients use `GET /reports/cohort` and `GET /reports/cohort/export`
 - `assessment_counts` counts Assessed, Not assessed and Invalid across the course **before** risk filtering. Missing predictions never enter a risk group.
 - `items`, `counts` (predicted outcomes), `risk_level_counts` and `total` describe assessed matches **after** filtering. Both count maps sum to total. CSV contains only matching items. Each retains its original class probability, version and timestamp.
 
+### v0.5.0 performance summary integration
+
+Use the [machine-readable summary](v0.5.0_model_performance.json) for offline reports. The [original evaluation report](model_evaluation.md) documents the dataset title, selection procedure and weaknesses. The display name `student-outcome` is the family prefix of `student-outcome-v0.2.0`. The reporting release number does not change the model version.
+
+| Consumer | Interface |
+|---|---|
+| Python report generator | `src.ml.performance.load_performance_summary(model_version_id, artifact_path)` returns a JSON-compatible dictionary. Pass a trusted path to the published model.joblib. |
+| FastAPI | Signed-in Advisor or Administrator requests `GET /models/student-outcome-v0.2.0/performance`. Unknown registry ID returns 404. Unavailable, incompatible or unsupported evidence returns 503. |
+| Dashboard | Call `APIClient.model_performance(model_version_id)` using the displayed prediction's registered version. Show unavailable on failure. Never fall back to another version. |
+
+The loader verifies the artifact SHA-256 against sibling metadata and evaluation/evaluation_results.json. It checks IDs, dataset fingerprint, selected algorithm, split details, class order, matrix counts, macro-F1 and recalls before exposing the saved results. Only this documented release is supported. No estimator is deserialized. Publication and evaluation are separate operations.
+
+**Interpretation**
+
+- `evaluation_generated_at` is the recorded UTC report timestamp. `methodology` contains the split sizes, proportions, stratification method, seed, selection rule and final fit partitions.
+- `training.metrics` is null because training scores were not recorded. The original training partition contains 3,096 records. Final fitting used 3,760 training and validation records.
+- Compare `validation.candidates.logistic_regression` and `validation.candidates.random_forest` only on validation. Random Forest won on macro-F1 despite lower accuracy and Dropout recall.
+- Use `held_out_test.metrics` for the selected model's final performance. `held_out_test.baseline_metrics` is null because only the selected model received test evaluation. Each validation and test partition contains 664 different observations.
+- Each metric block includes accuracy, macro_f1, weighted_f1, samples, per_class (precision, recall, f1_score, support), and confusion_matrix (actual_rows, predicted_columns, values). Scores are fractions. Preserve precision until display. Render null as “Unavailable”. Never use zero or a different split to fill gaps.
+- Display `performance_weaknesses`, `limitations` and `intended_use` alongside scores. Enrolled recall was 0.3782 on the held-out set. Avoid interpreting these results as calibrated individual risks.
+
+`tests/test_performance.py` checks the offline snapshot against the live loader and the saved evaluation. If the summary schema changes, serialize the loader result to the documentation snapshot and rerun the checks. Do not regenerate the original model or evaluation.
+
 ## 10. Limitations
 
 The dataset is historical and comes from a particular higher-education setting. Its outcome prevalence, policies, programs, and feature meanings may not transfer to another cohort or institution. The target and available fields constrain the prediction landmark; removing second-semester fields may reduce apparent performance while making the timing more defensible. Sensitive-feature exclusion does not prevent proxy discrimination. Class imbalance can make aggregate scores hide poor recall for a smaller class. No model score establishes causation, a student's future, or whether a particular intervention will help. The prototype has no prospective validation, deployment monitoring, or authority to make decisions.

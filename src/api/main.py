@@ -28,6 +28,7 @@ from src.db.administration import (
 )
 from src.db.database import database_connection, initialize_database
 from src.ml.risk import RISK_LEVEL_BY_OUTCOME
+from src.ml.performance import PerformanceUnavailable, load_performance_summary
 from src.db.predictions import (
     create_prediction,
     get_prediction_explanation,
@@ -535,15 +536,34 @@ def latest_student_explanation(
     )
 
 
-def _global_importance_json_path(connection: sqlite3.Connection, model_version_id: str) -> tuple[Path, str]:
-    """Resolve the result file only from the registered model artifact path."""
+def _registered_artifact(connection: sqlite3.Connection, model_version_id: str) -> Path:
+    """Resolve only registered artifacts, including historical versions."""
     row = connection.execute(
         "SELECT artifact_path FROM model_versions WHERE model_version_id = ?",
         (model_version_id,),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Model version was not found.")
-    artifact = _artifact_file(str(row["artifact_path"]))
+    return _artifact_file(str(row["artifact_path"]))
+
+
+@app.get("/models/{model_version_id}/performance")
+def model_performance(
+    model_version_id: str,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> dict[str, Any]:
+    """Return version-verified saved metrics without running inference or evaluation."""
+    artifact = _registered_artifact(connection, model_version_id)
+    try:
+        return load_performance_summary(model_version_id, artifact)
+    except PerformanceUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+def _global_importance_json_path(connection: sqlite3.Connection, model_version_id: str) -> tuple[Path, str]:
+    """Resolve the result file only from the registered model artifact path."""
+    artifact = _registered_artifact(connection, model_version_id)
     metadata_path = artifact.parent / "metadata.json"
     if not artifact.is_file():
         raise HTTPException(status_code=503, detail="The registered model artifact is unavailable.")
