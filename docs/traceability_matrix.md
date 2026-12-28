@@ -101,6 +101,7 @@ Taken from the Plan table in `docs/incremental_development_plan.md`.
 | v0.5.0-design | FR-25..FR-30 |
 | v0.5.0 | FR-25..FR-30; NFR-06, NFR-08 (acceptance criteria) |
 | v1.0.0 | All FR and NFR; NFR-01, NFR-13, NFR-14, NFR-17 |
+
 ## v0.2.0 Integration Testing and Verification
 
 **Responsible member:** Randa Altajee – Member 4
@@ -118,8 +119,8 @@ Taken from the Plan table in `docs/incremental_development_plan.md`.
 | FR-16 | Display model version and timestamp | TC-14, TC-15 | Partially verified |
 | FR-17 | Decision-support disclaimer | test_prediction_api_saves_model_response_and_returns_it_in_history | API notice verified with simulated model. UI verification pending. |
 | FR-18 | Prediction history and persistence | TC-12, TC-13, TC-16, TC-17 | API tests passed with simulated model |
-| FR-20 | Individual prediction explanation | Real-model integration tests | Failed – DEF-01 |
-| NFR-16 | Automated testing | GitHub Actions workflow | Implemented – failures pending resolution |
+| FR-20 | Individual prediction explanation | Real-model integration tests | Passed after regression (DEF-01) |
+| NFR-16 | Automated testing | GitHub Actions workflow | Implemented and verified |
 
 ### Additional Test Coverage
 
@@ -134,8 +135,8 @@ Taken from the Plan table in `docs/incremental_development_plan.md`.
 
 | Defect ID | Related Requirement | Description | Status |
 |---|---|---|---|
-| DEF-01 | FR-20 | SHAP probability reconstruction failure | Open |
-| DEF-02 | FR-13 | Real-model prediction returns HTTP 503 | Open |
+| DEF-01 | FR-20 | SHAP probability reconstruction failure | Resolved and verified |
+| DEF-02 | FR-13 | Real-model prediction returns HTTP 503 | Resolved and verified |
 
 ### Verification Evidence
 
@@ -147,10 +148,42 @@ Taken from the Plan table in `docs/incremental_development_plan.md`.
 - [Updated Sequence Diagram](../uml/sequences/07_request_outcome_estimate.drawio)
 - [GitHub Actions Test Run](https://github.com/zeinalmajaly/SE-GP02/actions/runs/51650236758)
 
-### Overall Verification Status
+### Initial verification results
 
 32 automated tests were executed, with 30 passing and 2 failing.
 The recorded pass rate was 93.75%.
 
-Full integration acceptance remains pending until the identified
-defects are resolved and regression testing passes.
+The [regression run](https://github.com/zeinalmajaly/SE-GP02/actions/runs/51799308286) verified the fixes for DEF-01 and DEF-02.
+
+## v0.3.0 – Explainability Validation Evidence
+
+**Responsible member:** Randa Altajee – Member 4
+
+### Additional Integration Test Coverage
+
+| Test ID | Requirement | Validation Scenario | Status |
+|---------|-------------|---------------------|--------|
+| EXP-01 | FR-20 | Verify explanation isolation between students | Passed |
+| EXP-02 | FR-18, FR-20 | Verify historical explanation preservation | Passed |
+| EXP-03 | FR-20 | Verify latest prediction explanation retrieval | Passed |
+| EXP-04 | FR-20 | Verify complete non-causation disclaimer | Passed |
+
+### Regression Testing
+
+The initial execution recorded 49 passed tests and one failure.
+The failure was caused by missing explanation method metadata
+in the EXP-03 test fixture.
+
+Following correction, the automated validation workflow
+completed successfully.
+
+### Verification Evidence
+
+- [Explainability Validation Report](v0.3.0_explainability_validation_report.md)
+- [API Integration Tests](../tests/test_api.py)
+- [Dashboard Tests](../tests/test_dashboard_frontend.py)
+- [Explainability Tests](../tests/test_explainability.py)
+- [Updated Class Diagram](../uml/class_diagram.drawio)
+- [Updated Sequence Diagram](../uml/sequences/17_generate_prediction_explanation.drawio)
+- [Automated Testing Workflow](../.github/workflows/explainability-tests.yml)
+- [Successful Regression Test](https://github.com/zeinalmajaly/SE-GP02/actions/runs/51818312248)
