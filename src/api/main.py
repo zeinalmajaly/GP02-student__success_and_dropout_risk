@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import hashlib
 import json
+from pathlib import Path
 import re
 import sqlite3
 from typing import Annotated, Any, Callable
@@ -14,6 +16,27 @@ from pydantic import BaseModel, Field
 
 from src.auth.security import hash_password, hash_session_token, new_session_token, verify_password
 from src.db.database import database_connection, initialize_database
+from src.db.predictions import (
+    create_prediction,
+    get_prediction_explanation,
+    get_student_prediction_history,
+)
+from src.db.workflow import (
+    PredictionAlreadyReviewedError,
+    create_follow_up,
+    get_follow_up,
+    get_student_follow_ups,
+    record_prediction_decision,
+    record_prediction_review,
+    update_follow_up,
+)
+from src.ml.predictor import (
+    InvalidPredictionInputError,
+    ModelUnavailableError,
+    _artifact_file,
+    predict_student,
+)
+from src.ml.preprocessing import FEATURE_COLUMNS, OUTCOME_ORDER
 
 
 SESSION_HOURS = 8
@@ -62,6 +85,135 @@ class StudentProfile(StudentListItem):
 class OutcomeSummary(BaseModel):
     counts: dict[str, int]
     total: int
+
+
+class PredictionHistoryItem(BaseModel):
+    prediction_id: str
+    student_id: str
+    requested_by_user_id: int
+    model_version_id: str
+    predicted_outcome: str
+    override_outcome: str | None
+    probabilities: dict[str, float]
+    explanation_factors: list[dict[str, Any]]
+    prediction_probability: float | None = None
+    explanation_method: str | None = None
+    generated_at: str
+    decision_status: str
+    decision_reason: str | None
+    decision_at: str | None
+    review: dict[str, Any] | None = None
+
+
+class CreatedPrediction(PredictionHistoryItem):
+    decision_support_notice: str
+
+
+class CreateFollowUpRequest(BaseModel):
+    assignee_user_id: int
+    prediction_id: str | None = None
+    action_type: str = Field(min_length=1, max_length=100)
+    note: str = Field(min_length=1, max_length=4000)
+    due_date: str = Field(min_length=10, max_length=10)
+
+
+class UpdateFollowUpRequest(BaseModel):
+    status: str | None = None
+    note: str | None = Field(default=None, min_length=1, max_length=4000)
+
+
+class FollowUpHistoryItem(BaseModel):
+    history_id: str
+    event_type: str
+    old_status: str | None
+    new_status: str | None
+    note: str | None
+    changed_by_user_id: int
+    changed_at: str
+
+
+class FollowUpAction(BaseModel):
+    action_id: str
+    student_id: str
+    created_by_user_id: int
+    assignee_user_id: int
+    prediction_id: str | None
+    action_type: str
+    due_date: str
+    status: str
+    created_at: str
+    updated_at: str
+    history: list[FollowUpHistoryItem]
+
+
+class OverridePredictionRequest(BaseModel):
+    override_outcome: str
+    reason: str = Field(min_length=1, max_length=4000)
+
+
+class DismissPredictionRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=4000)
+
+
+class PredictionDecision(BaseModel):
+    review_id: str
+    prediction_id: str
+    student_id: str
+    model_version_id: str
+    predicted_outcome: str
+    probabilities: dict[str, float]
+    generated_at: str
+    override_outcome: str | None
+    decision_status: str
+    decision_reason: str | None
+    decision_at: str
+    action: str
+    human_reviewed_outcome: str | None
+    reason: str | None
+    reviewed_at: str
+
+
+class PredictionExplanation(BaseModel):
+    prediction_id: str
+    student_id: str
+    model_version_id: str
+    predicted_outcome: str
+    generated_at: str
+    explanation_factors: list[dict[str, Any]]
+    prediction_probability: float | None = None
+    explanation_method: str | None = None
+
+
+class StudentExplanationResponse(BaseModel):
+    student_id: str
+    prediction_id: str
+    predicted_class: str
+    prediction_probability: float
+    probabilities: dict[str, float]
+    model_version_id: str
+    explanation_method: str
+    generated_at: str
+    explanation_factors: list[dict[str, Any]]
+
+
+class GlobalImportanceFeature(BaseModel):
+    rank: int
+    feature_name: str
+    mean_absolute_contribution: float
+    by_outcome: dict[str, float]
+
+
+class GlobalFeatureImportanceResponse(BaseModel):
+    model_version_id: str
+    model_artifact_sha256: str
+    method: str
+    output_space: str
+    class_order: list[str]
+    aggregation: str
+    background_id: str
+    evaluation_dataset: dict[str, Any]
+    generated_at: str
+    features: list[GlobalImportanceFeature]
 
 
 def _user_view(row: sqlite3.Row) -> UserView:
@@ -227,6 +379,376 @@ def outcome_summary(
     ):
         counts[row["outcome"]] = row["count"]
     return OutcomeSummary(counts=counts, total=sum(counts.values()))
+
+
+@app.get("/students/{student_id}/predictions", response_model=list[PredictionHistoryItem])
+def student_prediction_history(
+    student_id: str,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> list[PredictionHistoryItem]:
+    """Return the signed-in user's authorized view of one student's saved estimates."""
+    student = connection.execute(
+        "SELECT 1 FROM students WHERE student_id = ?",
+        (student_id,),
+    ).fetchone()
+    if student is None:
+        raise HTTPException(status_code=404, detail="Student was not found.")
+    return [PredictionHistoryItem(**_prediction_explanation_metadata(item)) for item in get_student_prediction_history(connection, student_id)]
+
+
+def _prediction_explanation_metadata(item: dict[str, Any]) -> dict[str, Any]:
+    """Add derived explanation metadata to the persisted prediction envelope."""
+    result = dict(item)
+    predicted = result.get("predicted_outcome")
+    probabilities = result.get("probabilities", {})
+    if isinstance(predicted, str) and isinstance(probabilities, dict):
+        result["prediction_probability"] = probabilities.get(predicted)
+    factors = result.get("explanation_factors", [])
+    if isinstance(factors, list) and factors and isinstance(factors[0], dict):
+        result["explanation_method"] = factors[0].get("explanation_method")
+    return result
+
+
+@app.get("/predictions/{prediction_id}/explanation", response_model=PredictionExplanation)
+def prediction_explanation(
+    prediction_id: str,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> PredictionExplanation:
+    """Return the explanation saved with one prediction, without recomputing it."""
+    explanation = get_prediction_explanation(connection, prediction_id)
+    if explanation is None:
+        raise HTTPException(status_code=404, detail="Prediction was not found.")
+    return PredictionExplanation(**_prediction_explanation_metadata(explanation))
+
+
+@app.get("/students/{student_id}/explanation", response_model=StudentExplanationResponse)
+def latest_student_explanation(
+    student_id: str,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> StudentExplanationResponse:
+    """Return the latest saved explanation; do not run a second prediction."""
+    student = connection.execute(
+        "SELECT 1 FROM students WHERE student_id = ?",
+        (student_id,),
+    ).fetchone()
+    if student is None:
+        raise HTTPException(status_code=404, detail="Student was not found.")
+    history = get_student_prediction_history(connection, student_id)
+    if not history:
+        raise HTTPException(status_code=404, detail="No saved prediction exists for this student.")
+    latest = history[0]
+    factors = latest.get("explanation_factors", [])
+    if not factors:
+        raise HTTPException(status_code=503, detail="The saved prediction has no available explanation.")
+    method = factors[0].get("explanation_method") if isinstance(factors[0], dict) else None
+    probabilities = latest.get("probabilities", {})
+    predicted_class = latest.get("predicted_outcome")
+    probability = probabilities.get(predicted_class) if isinstance(probabilities, dict) else None
+    if not isinstance(method, str) or not isinstance(probability, (float, int)):
+        raise HTTPException(status_code=503, detail="The saved explanation response is incomplete.")
+    return StudentExplanationResponse(
+        student_id=latest["student_id"],
+        prediction_id=latest["prediction_id"],
+        predicted_class=predicted_class,
+        prediction_probability=float(probability),
+        probabilities=probabilities,
+        model_version_id=latest["model_version_id"],
+        explanation_method=method,
+        generated_at=latest["generated_at"],
+        explanation_factors=factors,
+    )
+
+
+def _global_importance_json_path(connection: sqlite3.Connection, model_version_id: str) -> tuple[Path, str]:
+    """Resolve the result file only from the registered model artifact path."""
+    row = connection.execute(
+        "SELECT artifact_path FROM model_versions WHERE model_version_id = ?",
+        (model_version_id,),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Model version was not found.")
+    artifact = _artifact_file(str(row["artifact_path"]))
+    metadata_path = artifact.parent / "metadata.json"
+    if not artifact.is_file():
+        raise HTTPException(status_code=503, detail="The registered model artifact is unavailable.")
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Registered model metadata is unavailable.") from error
+    expected_digest = metadata.get("artifact_sha256")
+    if (
+        not isinstance(metadata, dict)
+        or metadata.get("model_version_id") != model_version_id
+        or digest.lower() != str(expected_digest).lower()
+    ):
+        raise HTTPException(status_code=503, detail="Registered model version or checksum is incompatible.")
+    result_path = artifact.parent / "explainability" / "results" / "global_feature_importance.json"
+    return result_path, digest
+
+
+@app.get(
+    "/models/{model_version_id}/feature-importance",
+    response_model=GlobalFeatureImportanceResponse,
+)
+def model_global_feature_importance(
+    model_version_id: str,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> GlobalFeatureImportanceResponse:
+    """Return the precomputed global summary bound to one registered model."""
+    result_path, artifact_digest = _global_importance_json_path(connection, model_version_id)
+    try:
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise HTTPException(status_code=503, detail="Global feature importance is unavailable.") from error
+    if not isinstance(result, dict):
+        raise HTTPException(status_code=503, detail="Global feature importance has an invalid response format.")
+    result_digest = result.get("model_artifact_sha256")
+    if (
+        result.get("model_version_id") != model_version_id
+        or not isinstance(result_digest, str)
+        or result_digest.lower() != artifact_digest.lower()
+        or result.get("class_order") != list(OUTCOME_ORDER)
+        or not isinstance(result.get("features"), list)
+        or len(result["features"]) != len(FEATURE_COLUMNS)
+        or {item.get("feature_name") for item in result["features"] if isinstance(item, dict)}
+        != set(FEATURE_COLUMNS)
+    ):
+        raise HTTPException(status_code=503, detail="Global feature importance does not match this model version.")
+    try:
+        return GlobalFeatureImportanceResponse(**result)
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="Global feature importance has an invalid response format.") from error
+
+
+@app.post("/students/{student_id}/predictions", response_model=CreatedPrediction, status_code=201)
+def request_student_prediction(
+    student_id: str,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> CreatedPrediction:
+    """Request and persist one estimate; unavailable models produce no saved result."""
+    student = connection.execute(
+        "SELECT features_json FROM students WHERE student_id = ?",
+        (student_id,),
+    ).fetchone()
+    if student is None:
+        raise HTTPException(status_code=404, detail="Student was not found.")
+    try:
+        features = json.loads(student["features_json"])
+    except (TypeError, json.JSONDecodeError):
+        raise HTTPException(status_code=422, detail="This student's feature data is invalid.") from None
+
+    try:
+        result = predict_student(features, student_id=student_id)
+    except InvalidPredictionInputError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    except ModelUnavailableError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from None
+
+    required = {"model_version_id", "predicted_outcome", "probabilities"}
+    if not isinstance(result, dict) or not required.issubset(result):
+        raise HTTPException(status_code=503, detail="The model service returned an incomplete result.")
+    version_id = result["model_version_id"]
+    if not isinstance(version_id, str) or connection.execute(
+        "SELECT 1 FROM model_versions WHERE model_version_id = ?", (version_id,)
+    ).fetchone() is None:
+        raise HTTPException(status_code=503, detail="The model version is not registered in the application.")
+
+    try:
+        prediction_id = create_prediction(
+            connection,
+            student_id=student_id,
+            requested_by_user_id=user["id"],
+            model_version_id=version_id,
+            predicted_outcome=result["predicted_outcome"],
+            probabilities=result["probabilities"],
+            explanation_factors=result.get("explanation_factors", []),
+        )
+    except (TypeError, ValueError, sqlite3.IntegrityError) as error:
+        connection.rollback()
+        raise HTTPException(status_code=502, detail=f"The model returned an invalid result: {error}") from None
+
+    connection.commit()
+    saved = next(
+        item for item in get_student_prediction_history(connection, student_id)
+        if item["prediction_id"] == prediction_id
+    )
+    return CreatedPrediction(
+        **_prediction_explanation_metadata(saved),
+        decision_support_notice=(
+            "This estimate is for human review and decision support only. "
+            "It is not an automatic decision about the student."
+        ),
+    )
+
+
+@app.post("/students/{student_id}/follow-ups", response_model=FollowUpAction, status_code=201)
+def create_student_follow_up(
+    student_id: str,
+    request: CreateFollowUpRequest,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> FollowUpAction:
+    """Create an Open follow-up for one student."""
+    try:
+        action_id = create_follow_up(
+            connection,
+            student_id=student_id,
+            created_by_user_id=user["id"],
+            assignee_user_id=request.assignee_user_id,
+            prediction_id=request.prediction_id,
+            action_type=request.action_type,
+            note=request.note,
+            due_date=request.due_date,
+        )
+    except LookupError as error:
+        connection.rollback()
+        raise HTTPException(status_code=404, detail=str(error)) from None
+    except (TypeError, ValueError, sqlite3.IntegrityError) as error:
+        connection.rollback()
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    connection.commit()
+    return FollowUpAction(**get_follow_up(connection, action_id))
+
+
+@app.patch("/follow-ups/{action_id}", response_model=FollowUpAction)
+def change_follow_up(
+    action_id: str,
+    request: UpdateFollowUpRequest,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> FollowUpAction:
+    """Add a note or advance one follow-up through its valid status sequence."""
+    try:
+        result = update_follow_up(
+            connection,
+            action_id=action_id,
+            changed_by_user_id=user["id"],
+            note=request.note,
+            status=request.status,
+        )
+    except LookupError as error:
+        connection.rollback()
+        raise HTTPException(status_code=404, detail=str(error)) from None
+    except (TypeError, ValueError, sqlite3.IntegrityError) as error:
+        connection.rollback()
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    connection.commit()
+    return FollowUpAction(**result)
+
+
+@app.get("/students/{student_id}/follow-ups", response_model=list[FollowUpAction])
+def student_follow_up_history(
+    student_id: str,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> list[FollowUpAction]:
+    """Return a student's follow-up actions and append-only history."""
+    if connection.execute(
+        "SELECT 1 FROM students WHERE student_id = ?", (student_id,)
+    ).fetchone() is None:
+        raise HTTPException(status_code=404, detail="Student was not found.")
+    return [FollowUpAction(**item) for item in get_student_follow_ups(connection, student_id)]
+
+
+@app.post("/predictions/{prediction_id}/override", response_model=PredictionDecision)
+def override_prediction(
+    prediction_id: str,
+    request: OverridePredictionRequest,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> PredictionDecision:
+    """Record an Advisor override while preserving the original estimate."""
+    try:
+        result = record_prediction_decision(
+            connection,
+            prediction_id=prediction_id,
+            actor_user_id=user["id"],
+            decision_status="Overridden",
+            reason=request.reason,
+            override_outcome=request.override_outcome,
+        )
+    except LookupError as error:
+        connection.rollback()
+        raise HTTPException(status_code=404, detail=str(error)) from None
+    except PredictionAlreadyReviewedError as error:
+        connection.rollback()
+        raise HTTPException(status_code=409, detail=str(error)) from None
+    except PermissionError as error:
+        connection.rollback()
+        raise HTTPException(status_code=403, detail=str(error)) from None
+    except (TypeError, ValueError, sqlite3.IntegrityError) as error:
+        connection.rollback()
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    connection.commit()
+    return PredictionDecision(**result)
+
+
+@app.post("/predictions/{prediction_id}/dismiss", response_model=PredictionDecision)
+def dismiss_prediction(
+    prediction_id: str,
+    request: DismissPredictionRequest,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> PredictionDecision:
+    """Record a dismissal while preserving the original estimate."""
+    try:
+        result = record_prediction_decision(
+            connection,
+            prediction_id=prediction_id,
+            actor_user_id=user["id"],
+            decision_status="Dismissed",
+            reason=request.reason,
+        )
+    except LookupError as error:
+        connection.rollback()
+        raise HTTPException(status_code=404, detail=str(error)) from None
+    except PredictionAlreadyReviewedError as error:
+        connection.rollback()
+        raise HTTPException(status_code=409, detail=str(error)) from None
+    except PermissionError as error:
+        connection.rollback()
+        raise HTTPException(status_code=403, detail=str(error)) from None
+    except (TypeError, ValueError, sqlite3.IntegrityError) as error:
+        connection.rollback()
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    connection.commit()
+    return PredictionDecision(**result)
+
+
+@app.post("/predictions/{prediction_id}/accept", response_model=PredictionDecision)
+def accept_prediction(
+    prediction_id: str,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> PredictionDecision:
+    """Record Advisor acceptance as a separate review of the original prediction."""
+    try:
+        result = record_prediction_review(
+            connection,
+            prediction_id=prediction_id,
+            actor_user_id=user["id"],
+            action="Accepted",
+        )
+    except LookupError as error:
+        connection.rollback()
+        raise HTTPException(status_code=404, detail=str(error)) from None
+    except PredictionAlreadyReviewedError as error:
+        connection.rollback()
+        raise HTTPException(status_code=409, detail=str(error)) from None
+    except PermissionError as error:
+        connection.rollback()
+        raise HTTPException(status_code=403, detail=str(error)) from None
+    except (TypeError, ValueError, sqlite3.IntegrityError) as error:
+        connection.rollback()
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    connection.commit()
+    return PredictionDecision(**result)
 
 
 @app.get("/auth/advisor-only")

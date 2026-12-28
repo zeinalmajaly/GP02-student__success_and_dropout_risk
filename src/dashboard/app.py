@@ -1,17 +1,24 @@
 ﻿"""Streamlit login, dashboard, student list, and profile views."""
 from __future__ import annotations
 
+from datetime import date, datetime
+
 import pandas as pd
 import streamlit as st
 
 from src.dashboard.api_client import APIClient, APIError, DEFAULT_API_BASE_URL
 from src.dashboard.components import (
+    apply_black_text_to_light_page,
     apply_theme,
     decision_support_notice,
+    global_feature_importance_chart,
     kpi_cards,
     outcome_bar_chart,
     outcome_chart,
     page_heading,
+    prediction_explanation,
+    prediction_review_summary,
+    prediction_result,
 )
 
 st.set_page_config(page_title="AI Student Success Support System", page_icon="🎓", layout="wide")
@@ -23,6 +30,8 @@ if "access_token" not in st.session_state:
     st.session_state.access_token = None
 if "user" not in st.session_state:
     st.session_state.user = None
+if "prediction_student_id" not in st.session_state:
+    st.session_state.prediction_student_id = None
 if "selected_student_id" not in st.session_state:
     st.session_state.selected_student_id = None
 if "students_current_page" not in st.session_state:
@@ -40,8 +49,12 @@ def sign_out() -> None:
     st.session_state.access_token = None
     st.session_state.user = None
     st.session_state.selected_student_id = None
+    st.session_state.current_page = "Dashboard"
     st.session_state.pop("available_courses", None)
-    st.session_state.pop("dashboard_navigation", None)
+    st.session_state.pop("prediction_history_cache", None)
+    st.session_state.pop("prediction_history_cache_user_id", None)
+    st.session_state.pop("prediction_history_next_order", None)
+    st.session_state.pop("latest_prediction", None)
     st.rerun()
 
 
@@ -49,8 +62,12 @@ def return_to_login() -> None:
     st.session_state.access_token = None
     st.session_state.user = None
     st.session_state.selected_student_id = None
+    st.session_state.current_page = "Dashboard"
     st.session_state.pop("available_courses", None)
-    st.session_state.pop("dashboard_navigation", None)
+    st.session_state.pop("prediction_history_cache", None)
+    st.session_state.pop("prediction_history_cache_user_id", None)
+    st.session_state.pop("prediction_history_next_order", None)
+    st.session_state.pop("latest_prediction", None)
     st.rerun()
 
 
@@ -68,13 +85,375 @@ def show_api_error(exc: APIError, action: str) -> None:
 
 def navigate_to_profile(student_id: str) -> None:
     st.session_state.selected_student_id = student_id
-    st.session_state.dashboard_navigation = "Student Profile"
+    st.session_state.current_page = "Student Profile"
 
 
 def navigate_to_students() -> None:
     st.session_state.selected_student_id = None
-    st.session_state.dashboard_navigation = "Student List"
+    st.session_state.current_page = "Student List"
 
+
+def remember_prediction_history(records: list[dict], user_id: int) -> None:
+    """Append successful button-generated predictions in session insertion order."""
+    if st.session_state.get("prediction_history_cache_user_id") != user_id:
+        st.session_state.prediction_history_cache_user_id = user_id
+        st.session_state.prediction_history_cache = {}
+        st.session_state.prediction_history_next_order = 0
+
+    cached = st.session_state.get("prediction_history_cache", {})
+    next_order = st.session_state.get("prediction_history_next_order", 0)
+    for prediction in records:
+        if not isinstance(prediction, dict):
+            continue
+        student_id = prediction.get("student_id")
+        prediction_id = prediction.get("prediction_id")
+        if not isinstance(student_id, str) or not isinstance(prediction_id, str):
+            continue
+        student_records = cached.setdefault(student_id, [])
+        existing = next((item for item in student_records if item.get("prediction_id") == prediction_id), None)
+        if existing is None:
+            next_order += 1
+        cached_prediction = dict(prediction)
+        cached_prediction["_session_order"] = existing.get("_session_order", next_order) if existing else next_order
+        student_records[:] = [item for item in student_records if item.get("prediction_id") != prediction_id]
+        student_records.append(cached_prediction)
+
+    st.session_state.prediction_history_cache = cached
+    st.session_state.prediction_history_next_order = next_order
+
+
+def render_prediction_review(client: APIClient, history: list[dict[str, object]]) -> None:
+    """Render immutable model output and Advisor review controls separately."""
+    valid_history = [
+        item for item in history
+        if isinstance(item, dict)
+        and isinstance(item.get("prediction_id"), str)
+        and isinstance(item.get("predicted_outcome"), str)
+    ]
+    if not valid_history:
+        st.info("Generate a prediction before recording an Advisor review.")
+        return
+
+    selected_id = st.selectbox(
+        "Prediction to review",
+        [item["prediction_id"] for item in valid_history],
+        format_func=lambda value: next(
+            f"{value} - original model prediction: "
+            f"{next_item.get('predicted_outcome', 'Unavailable')}"
+            for next_item in valid_history
+            if next_item.get("prediction_id") == value
+        ),
+        key="prediction_review_selector",
+    )
+    selected = next(item for item in valid_history if item["prediction_id"] == selected_id)
+
+    # Always render the stored model response as its own, read-only section.
+    prediction_result(selected, chart_instance="review")
+    prediction_review_summary(selected)
+
+    feedback_key = f"prediction_review_feedback_{selected_id}"
+    feedback = st.session_state.pop(feedback_key, None)
+    if isinstance(feedback, dict):
+        message = feedback.get("message")
+        level = feedback.get("level")
+        if isinstance(message, str) and message:
+            if level == "warning":
+                st.warning(message)
+            elif level == "error":
+                st.error(message)
+            else:
+                st.success(message)
+
+    if st.session_state.user.get("role") != "Advisor" or isinstance(selected.get("review"), dict):
+        return
+
+    st.markdown("#### Advisor Review Actions")
+    lock_key = f"prediction_review_in_flight_{selected_id}"
+    review_in_flight = bool(st.session_state.get(lock_key, False))
+
+    def submit_review(action: str, outcome: str | None = None, reason: str | None = None) -> None:
+        if st.session_state.get(lock_key, False):
+            return
+        st.session_state[lock_key] = True
+        try:
+            if action == "Accepted":
+                client.accept_prediction(selected_id)
+            elif action == "Overridden":
+                client.override_prediction(selected_id, outcome or "", reason or "")
+            else:
+                client.dismiss_prediction(selected_id, reason or "")
+            st.session_state[lock_key] = False
+            st.session_state[feedback_key] = {
+                "level": "success",
+                "message": "Advisor review saved. The original model prediction was preserved.",
+            }
+            st.rerun()
+        except APIError as exc:
+            st.session_state[lock_key] = False
+            if exc.status_code == 400 or exc.status_code == 422:
+                st.error(f"The review request was rejected: {exc}")
+            elif exc.status_code == 403:
+                st.error("Your account is not authorized to review this prediction.")
+            elif exc.status_code == 404:
+                st.error("This prediction could not be found. Refresh the student prediction history.")
+            elif exc.status_code == 409:
+                st.session_state[feedback_key] = {
+                    "level": "warning",
+                    "message": "This prediction was already reviewed. The latest review has been loaded.",
+                }
+                st.rerun()
+            else:
+                show_api_error(exc, "save this Advisor review")
+
+    if st.button(
+        "Accept original prediction",
+        key=f"accept_prediction_{selected_id}",
+        type="primary",
+        disabled=review_in_flight,
+    ):
+        submit_review("Accepted")
+
+    with st.expander("Override prediction", expanded=False, key=f"review_override_expander_{selected_id}"):
+        with st.form(f"override_prediction_{selected_id}"):
+            outcome = st.selectbox(
+                "Human-reviewed outcome",
+                ["Dropout", "Enrolled", "Graduate"],
+                key=f"review_outcome_{selected_id}",
+            )
+            reason = st.text_area(
+                "Reason for override (required)",
+                max_chars=4000,
+                key=f"review_reason_{selected_id}",
+            )
+            override_submitted = st.form_submit_button(
+                "Override", disabled=review_in_flight, key=f"review_override_submit_{selected_id}"
+            )
+        if override_submitted:
+            clean_reason = reason.strip()
+            if not clean_reason:
+                st.error("Enter a reason before submitting the override.")
+            else:
+                submit_review("Overridden", outcome=outcome, reason=clean_reason)
+
+    with st.expander("Dismiss prediction", expanded=False, key=f"review_dismiss_expander_{selected_id}"):
+        with st.form(f"dismiss_prediction_{selected_id}"):
+            dismissal_reason = st.text_area(
+                "Reason for dismissal (required)",
+                max_chars=4000,
+                key=f"dismiss_reason_{selected_id}",
+            )
+            dismiss_submitted = st.form_submit_button(
+                "Dismiss", disabled=review_in_flight, key=f"review_dismiss_submit_{selected_id}"
+            )
+        if dismiss_submitted:
+            clean_reason = dismissal_reason.strip()
+            if not clean_reason:
+                st.error("Enter a reason before dismissing the prediction.")
+            else:
+                submit_review("Dismissed", reason=clean_reason)
+
+def _format_follow_up_timestamp(value: object) -> str:
+    """Format API timestamps while keeping malformed values visible for debugging."""
+    if not isinstance(value, str) or not value.strip():
+        return "Not available"
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).strftime("%d %b %Y, %H:%M")
+    except ValueError:
+        return value
+
+
+def _follow_up_assignee_label(assignee_user_id: object, current_user: dict[str, object]) -> str:
+    """Resolve the signed-in assignee locally; the API exposes IDs for other users."""
+    if not isinstance(assignee_user_id, int) or isinstance(assignee_user_id, bool):
+        return "Not available"
+    if assignee_user_id == current_user.get("id"):
+        name = current_user.get("full_name") or current_user.get("email")
+        if isinstance(name, str) and name.strip():
+            return name
+    return f"User #{assignee_user_id} (name unavailable)"
+
+
+def render_follow_up_workflow(
+    client: APIClient,
+    student_id: str,
+    history: list[dict[str, object]],
+    student_info: dict[str, object] | None = None,
+) -> None:
+    """Display follow-up history and expose the Advisor create action."""
+    st.markdown("### Advisor Follow-Ups")
+    try:
+        follow_ups = client.student_follow_up_history(student_id)
+    except APIError as exc:
+        show_api_error(exc, "load this student's follow-up history")
+        follow_ups = []
+
+    notice_key = f"follow_up_notice_{student_id}"
+    notice = st.session_state.pop(notice_key, None)
+    if isinstance(notice, str) and notice:
+        st.success(notice)
+
+    current_user = st.session_state.user
+    status_indicators = {
+        "Open": "\U0001f7e2 Open",
+        "In progress": "\U0001f535 In Progress",
+        "Resolved": "\U0001f7e3 Resolved",
+        "Closed": "\u26ab Closed",
+    }
+    next_status = {
+        "Open": "In progress",
+        "In progress": "Resolved",
+        "Resolved": "Closed",
+    }
+
+    if follow_ups:
+        for action in follow_ups:
+            action_id = action.get("action_id")
+            status = action.get("status")
+            action_type = action.get("action_type", "Follow-up")
+            with st.expander(f"{action_type} - {status or 'Unknown'}"):
+                st.markdown(f"**Current status:** {status_indicators.get(status, '[UNKNOWN] Unknown')}")
+                details_left, details_right = st.columns(2)
+                details_left.caption(f"Created: {_format_follow_up_timestamp(action.get('created_at'))}")
+                details_left.caption(f"Due: {action.get('due_date', 'Not available')}")
+                details_right.caption(
+                    f"Assigned to: {_follow_up_assignee_label(action.get('assignee_user_id'), current_user)}"
+                )
+                if action.get("prediction_id"):
+                    details_right.caption(f"Linked prediction: {action['prediction_id']}")
+
+                history_entries = action.get("history", [])
+                if isinstance(history_entries, list) and history_entries:
+                    st.markdown("**Notes and status history**")
+                    for entry in history_entries:
+                        if not isinstance(entry, dict):
+                            continue
+                        event_type = entry.get("event_type")
+                        changed_at = _format_follow_up_timestamp(entry.get("changed_at"))
+                        changed_by = _follow_up_assignee_label(
+                            entry.get("changed_by_user_id"), current_user
+                        )
+                        if event_type == "CREATED":
+                            event_label = "Follow-up created"
+                        elif event_type == "STATUS_CHANGED":
+                            old_status = entry.get("old_status") or "Unknown"
+                            new_status = entry.get("new_status") or "Unknown"
+                            event_label = f"Status changed: {old_status} -> {new_status}"
+                        elif event_type == "NOTE_ADDED":
+                            event_label = "Note added"
+                        else:
+                            event_label = str(event_type or "Follow-up updated")
+                        st.caption(f"{changed_at} | {event_label} | by {changed_by}")
+                        note = entry.get("note")
+                        if isinstance(note, str) and note.strip():
+                            st.write(note)
+                else:
+                    st.caption("No status history is available.")
+
+                if current_user.get("role") == "Advisor" and status in next_status:
+                    with st.form(f"update_follow_up_{action_id}"):
+                        st.caption(f"Next status: {status_indicators[next_status[status]]}")
+                        note_update = st.text_area(
+                            "Add a note (optional)",
+                            max_chars=4000,
+                            key=f"follow_up_note_{action_id}",
+                        )
+                        status_options = ["No status change", next_status[status]]
+                        status_choice = st.selectbox(
+                            "Status update",
+                            status_options,
+                            key=f"follow_up_status_{action_id}",
+                        )
+                        submitted = st.form_submit_button("Save follow-up update", type="primary")
+                    if submitted:
+                        clean_note = note_update.strip()
+                        selected_status = None if status_choice == "No status change" else status_choice
+                        if not clean_note and selected_status is None:
+                            st.error("Add a note or select the available next status.")
+                        else:
+                            try:
+                                client.update_follow_up(
+                                    action_id,
+                                    note=clean_note or None,
+                                    status=selected_status,
+                                )
+                                st.session_state[notice_key] = "Follow-up updated successfully."
+                                st.rerun()
+                            except APIError as exc:
+                                show_api_error(exc, "update this follow-up")
+    else:
+        st.info("No follow-up actions are recorded for this student.")
+
+    if st.session_state.user.get("role") != "Advisor":
+        return
+
+    predictions = [
+        item for item in history
+        if isinstance(item.get("prediction_id"), str)
+    ]
+    current_user = st.session_state.user
+    assignee_labels: dict[int, str] = {}
+    current_user_id = current_user.get("id")
+    if isinstance(current_user_id, int) and not isinstance(current_user_id, bool):
+        current_name = current_user.get("full_name") or current_user.get("email") or f"User #{current_user_id}"
+        assignee_labels[current_user_id] = f"{current_name} (signed-in Advisor)"
+    for follow_up in follow_ups:
+        assignee_id = follow_up.get("assignee_user_id")
+        if isinstance(assignee_id, int) and not isinstance(assignee_id, bool):
+            assignee_labels.setdefault(assignee_id, f"Existing assignee (user #{assignee_id})")
+    assignee_options = [None, *sorted(assignee_labels)]
+
+    with st.expander("Create a follow-up", expanded=False, key=f"follow_up_create_expander_{student_id}"):
+        student_info = student_info or {}
+        student_name = student_info.get("synthetic_name") or "Name unavailable"
+        course = student_info.get("course") or "Not available"
+        st.caption(f"Student: {student_name} · ID: {student_id} · Course: {course}")
+        st.info(
+            "The API has no assignee directory. Choose from the signed-in Advisor or IDs "
+            "already present in this student's follow-up history. The API will validate that "
+            "the selected account is active."
+        )
+        with st.form(f"create_follow_up_{student_id}"):
+            action_type = st.text_input("Follow-up action type *", max_chars=100)
+            note = st.text_area("Notes *", max_chars=4000)
+            due_date = st.date_input("Due date", value=date.today())
+            assignee_id = st.selectbox(
+                "Assignee *",
+                assignee_options,
+                format_func=lambda value: "Select an assignee" if value is None else assignee_labels[value],
+                key=f"follow_up_assignee_{student_id}",
+            )
+            prediction_options = [None, *[item["prediction_id"] for item in predictions]]
+            prediction_id = st.selectbox(
+                "Linked prediction (optional)",
+                prediction_options,
+                format_func=lambda value: "No linked prediction" if value is None else value,
+                key=f"follow_up_prediction_{student_id}",
+            )
+            submitted = st.form_submit_button(
+                "Create follow-up", type="primary", key=f"follow_up_create_submit_{student_id}"
+            )
+
+        if submitted:
+            if not action_type.strip():
+                st.error("Enter a follow-up action type.")
+            elif not note.strip():
+                st.error("Enter a note. The API requires an initial note.")
+            elif assignee_id is None:
+                st.error("Select an assignee before creating the follow-up.")
+            else:
+                try:
+                    client.create_follow_up(
+                        student_id,
+                        assignee_user_id=assignee_id,
+                        action_type=action_type.strip(),
+                        note=note.strip(),
+                        due_date=due_date.isoformat(),
+                        prediction_id=prediction_id,
+                    )
+                    st.session_state[notice_key] = "Follow-up created successfully."
+                    st.rerun()
+                except APIError as exc:
+                    show_api_error(exc, "create this follow-up")
 
 def change_student_page(delta: int) -> None:
     st.session_state.students_current_page = max(1, st.session_state.students_current_page + delta)
@@ -99,6 +478,7 @@ def display_feature_section(title: str, fields: list[tuple[str, str]], features:
             columns[index % 2].metric(label, shown_value)
 
 if not st.session_state.user or not st.session_state.access_token:
+    apply_black_text_to_light_page()
     with st.sidebar:
         st.markdown("## 🎓 Student Success")
         st.caption("Authorized Advisor and Administrator access")
@@ -128,6 +508,7 @@ if not st.session_state.user or not st.session_state.access_token:
                         else:
                             st.session_state.access_token = access_token
                             st.session_state.user = user
+                            st.session_state.current_page = "Dashboard"
                             st.rerun()
                     except APIError as exc:
                         if exc.status_code == 401:
@@ -153,6 +534,9 @@ with st.sidebar:
     if st.button("Student List", key="nav_students", use_container_width=True):
         st.session_state.current_page = "Student List"
 
+    if st.button("Student Prediction", key="nav_prediction", use_container_width=True):
+        st.session_state.current_page = "Student Prediction"
+
     if st.session_state.selected_student_id:
         if st.button("Student Profile", key="nav_profile", use_container_width=True):
             st.session_state.current_page = "Student Profile"
@@ -176,6 +560,24 @@ if page == "Dashboard":
         counts = summary.get("counts", {})
         total = int(summary.get("total", 0))
         kpi_cards(total, counts)
+
+        st.markdown("### Global Feature Importance")
+        st.caption(
+            "These values show which features influence the model overall, not causes of student outcomes."
+        )
+        try:
+            with st.spinner("Loading global feature importance…"):
+                importance = client.global_feature_importance("student-outcome-v0.2.0")
+            model_version = importance.get("model_version_id", "Not available")
+            st.caption(f"Model version: {model_version}")
+            st.markdown("#### Most Influential Features")
+            global_feature_importance_chart(importance)
+        except APIError as exc:
+            if exc.status_code == 401:
+                show_api_error(exc, "load global feature importance")
+            else:
+                st.info("Global feature importance is currently unavailable for this model.")
+
         st.markdown("### Student outcomes")
         donut_col, bar_col = st.columns(2)
         with donut_col:
@@ -352,10 +754,193 @@ elif page == "Student Profile":
             )
         except APIError as exc:
             show_api_error(exc, "load this student profile")
+elif page == "Student Prediction":
+    apply_black_text_to_light_page()
+    page_heading(
+        "Student Prediction",
+        "Generate an academic outcome prediction for a selected student.",
+        "STUDENT SUCCESS SUPPORT",
+    )
+    st.info(
+        "This prediction is intended to support academic advisors in identifying students who may benefit from additional support. "
+        "It is not a definitive assessment and must not be used as an automatic decision about a student. "
+        "Advisors should consider individual circumstances and other relevant information."
+    )
+    try:
+        with st.spinner("Loading student records..."):
+            prediction_students = client.list_students(page=1, page_size=100)
+            prediction_items = list(prediction_students.get("items", []))
+            for course_page in range(2, int(prediction_students.get("total_pages", 0)) + 1):
+                prediction_items.extend(client.list_students(page=course_page, page_size=100).get("items", []))
 
+        student_by_id = {item["student_id"]: item for item in prediction_items if item.get("student_id")}
+        student_ids = list(student_by_id)
+        if not student_ids:
+            st.info("No student records are available for prediction.")
+        else:
+            selected_student_id = st.selectbox(
+                "Student ID",
+                [None, *student_ids],
+                index=0,
+                format_func=lambda value: (
+                    "All Students" if value is None else
+                    f"{value} - {student_by_id[value].get('synthetic_name', 'Name not available')}"
+                ),
+                key="prediction_student_selector",
+            )
+            st.session_state.prediction_student_id = selected_student_id
 
+            if selected_student_id is None:
+                st.info("Choose a student to view their details or generate a prediction. The session history table remains available below.")
+            else:
+                selected_student = student_by_id.get(selected_student_id)
+                if selected_student is None:
+                    st.warning("Select a valid student record before requesting a prediction.")
+                else:
+                    saved_history: list[dict[str, object]] = []
+                    try:
+                        with st.spinner("Loading saved prediction history..."):
+                            api_history = client.student_prediction_history(selected_student_id)
+                            saved_history = api_history if isinstance(api_history, list) else []
+                        if isinstance(saved_history, list):
+                            remember_prediction_history(list(reversed(saved_history)), st.session_state.user.get("id"))
+                    except APIError as exc:
+                        show_api_error(exc, "load this student's prediction history")
 
+                    try:
+                        with st.spinner("Loading student information..."):
+                            profile = client.student_profile(selected_student_id)
+                        features = profile.get("features") if isinstance(profile.get("features"), dict) else {}
+                        age = features.get("Age at enrollment")
+                        previous_grade = features.get("Previous qualification (grade)")
+                        first_semester_grade = features.get("Curricular units 1st sem (grade)")
+                        attendance_code = features.get("Daytime/evening attendance")
+                        attendance = "Daytime" if attendance_code == 1 else "Evening" if attendance_code == 0 else "Not available"
+                        st.markdown("#### Student information")
+                        student_cols = st.columns(2)
+                        student_cols[0].metric("Age at enrollment", f"{age:g}" if isinstance(age, (int, float)) else "Not available")
+                        student_cols[1].metric("Course", selected_student.get("course") or "Not available")
+                        student_cols[0].metric("Previous qualification grade", f"{previous_grade:g} / 20" if isinstance(previous_grade, (int, float)) else "Not available")
+                        student_cols[1].metric("Attendance schedule", attendance)
+                        student_cols[0].caption(
+                            f"First semester grade: {first_semester_grade:g}" if isinstance(first_semester_grade, (int, float)) else "First semester grade: Not available"
+                        )
+                    except APIError as exc:
+                        show_api_error(exc, "load student information")
 
+                    latest_prediction = None
+                    if st.session_state.user.get("role") == "Advisor":
+                        if st.button("Generate Prediction", key="request_student_prediction", type="primary", use_container_width=True):
+                            try:
+                                with st.spinner("Generating prediction with the evaluated model..."):
+                                    latest_prediction = client.request_student_prediction(selected_student_id)
+                                if isinstance(latest_prediction, dict):
+                                    st.session_state.latest_prediction = latest_prediction
+                                    remember_prediction_history([latest_prediction], st.session_state.user.get("id"))
+                                    st.success("Prediction generated and saved.")
+                                else:
+                                    st.error("The API returned an incomplete prediction response.")
+                            except APIError as exc:
+                                show_api_error(exc, "generate a prediction for this student")
 
+                    st.markdown("### Prediction Results")
+                    latest_prediction = st.session_state.get("latest_prediction")
+                    if latest_prediction and latest_prediction.get("student_id") == selected_student_id:
+                        latest_saved = next(
+                            (
+                                item for item in saved_history
+                                if item.get("prediction_id") == latest_prediction.get("prediction_id")
+                            ),
+                            None,
+                        )
+                        if latest_saved is not None:
+                            latest_prediction = latest_saved
+                            st.session_state.latest_prediction = latest_saved
+                        prediction_result(latest_prediction)
+                        prediction_review_summary(latest_prediction)
+                        prediction_explanation(latest_prediction)
+                        if latest_prediction.get("decision_support_notice"):
+                            st.caption(latest_prediction["decision_support_notice"])
+                    else:
+                        st.info("Press Generate Prediction to request and display a prediction for this student.")
 
+                    st.markdown("### Prediction Review")
+                    render_prediction_review(client, saved_history)
+                    render_follow_up_workflow(
+                        client, selected_student_id, saved_history, student_by_id.get(selected_student_id)
+                    )
+        history_title, clear_col = st.columns([4, 1])
+        history_title.markdown("### Prediction History")
+        if selected_student_id is None:
+            clear_history = clear_col.button(
+                "Clear session history",
+                key="clear_prediction_history",
+                disabled=not any(st.session_state.get("prediction_history_cache", {}).values()),
+            )
+            if clear_history:
+                st.session_state.prediction_history_cache = {}
+                st.session_state.prediction_history_next_order = 0
+                st.session_state.pop("latest_prediction", None)
+                st.success("Current-session prediction history cleared.")
+        else:
+            clear_col.caption("Showing saved history for the selected student.")
 
+        cached_history = [
+            prediction
+            for student_predictions in st.session_state.get("prediction_history_cache", {}).values()
+            for prediction in student_predictions
+        ]
+        if selected_student_id is not None:
+            cached_history = [
+                prediction for prediction in cached_history
+                if prediction.get("student_id") == selected_student_id
+            ]
+        cached_history.sort(key=lambda item: item.get("_session_order", 0))
+        if cached_history:
+            history_rows = []
+            for row_number, prediction in enumerate(cached_history, start=1):
+                student_id = prediction.get("student_id")
+                student_name = student_by_id.get(student_id, {}).get("synthetic_name") or "Name unavailable"
+                outcome = prediction.get("predicted_outcome")
+                review = prediction.get("review")
+                review = review if isinstance(review, dict) else {}
+                human_outcome = review.get("human_reviewed_outcome")
+                review_action = review.get("action", "Pending")
+                history_rows.append({
+                    "": row_number,
+                    "Student ID": f"{student_id} - {student_name}",
+                    "Original model prediction": outcome if isinstance(outcome, str) and outcome.strip() else "Not available",
+                    "Review action": review_action,
+                    "Human-reviewed outcome": (
+                        human_outcome if isinstance(human_outcome, str)
+                        else "None (dismissed)" if review_action == "Dismissed"
+                        else "—"
+                    ),
+                })
+            history_frame = pd.DataFrame(
+                history_rows,
+                columns=["", "Student ID", "Original model prediction", "Review action", "Human-reviewed outcome"],
+            )
+            history_style = (
+                history_frame.style
+                .set_properties(**{
+                    "background-color": "#ffffff",
+                    "color": "#000000",
+                    "border": "1px solid #000000",
+                })
+                .set_table_styles([
+                    {"selector": "table", "props": [("width", "100%"), ("border-collapse", "collapse"), ("border", "1px solid #000000"), ("border-radius", "0")]},
+                    {"selector": "th", "props": [("background-color", "#ffffff"), ("color", "#000000"), ("border", "1px solid #000000"), ("border-radius", "0"), ("font-size", "1.05rem"), ("font-weight", "bold"), ("text-align", "center")]},
+                    {"selector": "td", "props": [("border", "1px solid #000000"), ("border-radius", "0"), ("text-align", "center")]},
+                    {"selector": "td.col0", "props": [("text-align", "center"), ("font-size", "0.9rem"), ("font-weight", "bold")]},
+                ])
+                .hide(axis="index")
+            )
+            st.table(history_style)
+        else:
+            if selected_student_id is not None:
+                st.info("No saved predictions are available for this student yet.")
+            else:
+                st.info("Select a student to load saved prediction history. Predictions generated this session appear here when no student is selected.")
+    except APIError as exc:
+        show_api_error(exc, "load students for prediction")
