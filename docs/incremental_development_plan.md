@@ -127,7 +127,7 @@ Versions follow `vMAJOR.MINOR.PATCH`.
 
 ### v0.4.0: Follow-ups, notes, override, audit of changes
 
-Prediction integrity and the Advisor dashboard workflow are implemented as specified in [docs/v0.4.0_prediction_integrity.md](v0.4.0_prediction_integrity.md): immutable model output, separate append-only Advisor review, validation, legacy migration, API compatibility projections, distinct model/human outcome display, and follow-up create/update/history controls. Focused backend/dashboard tests pass; full-suite real-model checks remain blocked by inaccessible local model metadata. Broader migration/concurrency test coverage and manual browser review remain follow-up work.
+Prediction integrity and the Advisor dashboard workflow are implemented as specified in [docs/v0.4.0_prediction_integrity.md](v0.4.0_prediction_integrity.md): immutable model output, separate append-only Advisor review, validation, legacy migration, API compatibility projections, distinct model/human outcome display, and follow-up create/update/history controls. The focused backend/dashboard run passes (40), the clean-worktree full suite passes (102), migration/concurrency coverage is present, and local browser verification covered Accept, Override, Dismiss, follow-up creation, and status update. Team release review remains before creating a release tag.
 
 - **Main question:** Can advisors record and track support actions and record human decisions about estimates?
 - **Tools:** coding agent, FastAPI, SQLite, pytest.

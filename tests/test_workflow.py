@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 import sqlite3
+from threading import Barrier
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,8 +14,10 @@ from src.api.main import app
 from src.auth.security import hash_password
 from src.dashboard.api_client import APIClient
 from src.db.database import get_connection
+from src.db.database import _migrate_prediction_reviews
 from src.db.predictions import create_prediction, register_model_version
 from src.db.workflow import (
+    PredictionAlreadyReviewedError,
     create_follow_up,
     get_follow_up,
     record_prediction_decision,
@@ -444,6 +448,122 @@ def test_original_prediction_fields_are_database_immutable(
                 "UPDATE predictions SET predicted_outcome = 'Graduate' WHERE prediction_id = ?",
                 (prediction_id,),
             )
+    assert _prediction_snapshot(prediction_id) == original
+
+
+def test_legacy_prediction_decisions_migrate_once_without_changing_original(
+    workflow_client: TestClient,
+) -> None:
+    override_id = _prediction_id()
+    dismiss_id = _prediction_id()
+    original_override = _prediction_snapshot(override_id)
+    original_dismiss = _prediction_snapshot(dismiss_id)
+
+    with get_connection() as connection:
+        connection.execute(
+            """UPDATE predictions
+               SET decision_status = 'Overridden',
+                   override_outcome = 'Graduate',
+                   decision_reason = 'Legacy override reason',
+                   decision_at = '2026-12-25T10:00:00+00:00'
+               WHERE prediction_id = ?""",
+            (override_id,),
+        )
+        connection.execute(
+            """UPDATE predictions
+               SET decision_status = 'Dismissed',
+                   decision_reason = 'Legacy dismissal reason',
+                   decision_at = '2026-12-25T11:00:00+00:00'
+               WHERE prediction_id = ?""",
+            (dismiss_id,),
+        )
+        _migrate_prediction_reviews(connection)
+        _migrate_prediction_reviews(connection)
+        reviews = connection.execute(
+            """SELECT prediction_id, action, human_reviewed_outcome, reason, reviewed_at
+               FROM prediction_reviews
+               WHERE prediction_id IN (?, ?)
+               ORDER BY prediction_id""",
+            (override_id, dismiss_id),
+        ).fetchall()
+
+    reviews_by_prediction = {row["prediction_id"]: dict(row) for row in reviews}
+    assert reviews_by_prediction[dismiss_id] == {
+        "prediction_id": dismiss_id,
+        "action": "Dismissed",
+        "human_reviewed_outcome": None,
+        "reason": "Legacy dismissal reason",
+        "reviewed_at": "2026-12-25T11:00:00+00:00",
+    }
+    assert reviews_by_prediction[override_id] == {
+        "prediction_id": override_id,
+        "action": "Overridden",
+        "human_reviewed_outcome": "Graduate",
+        "reason": "Legacy override reason",
+        "reviewed_at": "2026-12-25T10:00:00+00:00",
+    }
+    assert _prediction_snapshot(override_id) == original_override
+    assert _prediction_snapshot(dismiss_id) == original_dismiss
+
+
+def test_concurrent_review_attempt_retains_only_the_first_review(
+    workflow_client: TestClient,
+) -> None:
+    prediction_id = _prediction_id()
+    original = _prediction_snapshot(prediction_id)
+    barrier = Barrier(2)
+
+    def review(action: str, outcome: str | None, reason: str | None) -> dict[str, object] | Exception:
+        connection = get_connection()
+        try:
+            barrier.wait(timeout=5)
+            result = record_prediction_review(
+                connection,
+                prediction_id=prediction_id,
+                actor_user_id=_advisor_id(),
+                action=action,
+                reason=reason,
+                human_reviewed_outcome=outcome,
+            )
+            connection.commit()
+            return result
+        except PredictionAlreadyReviewedError as error:
+            connection.rollback()
+            return error
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        accepted = executor.submit(review, "Accepted", None, None)
+        overridden = executor.submit(
+            review,
+            "Overridden",
+            "Graduate",
+            "Concurrent override",
+        )
+        results = [accepted.result(timeout=10), overridden.result(timeout=10)]
+
+    successes = [result for result in results if isinstance(result, dict)]
+    failures = [result for result in results if isinstance(result, PredictionAlreadyReviewedError)]
+    assert len(successes) == 1
+    assert len(failures) == 1
+    assert successes[0]["action"] in {"Accepted", "Overridden"}
+
+    with get_connection() as connection:
+        reviews = connection.execute(
+            """SELECT action, human_reviewed_outcome, reason
+               FROM prediction_reviews WHERE prediction_id = ?""",
+            (prediction_id,),
+        ).fetchall()
+        audit_count = connection.execute(
+            """SELECT COUNT(*) FROM audit_events
+               WHERE target_type = 'prediction' AND target_id = ?
+                 AND action IN ('prediction_accepted', 'prediction_overridden')""",
+            (prediction_id,),
+        ).fetchone()[0]
+
+    assert len(reviews) == 1
+    assert audit_count == 1
     assert _prediction_snapshot(prediction_id) == original
 
 

@@ -14,7 +14,7 @@ Run the tracked test suite (the local `models/` directory may be unavailable in 
 .\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
-**Latest full-suite run:** 97 passed, 2 failed on 2026-12-25. Both failures are the real-model integration tests `tests/test_api.py::test_prediction_api_runs_published_model_and_persists_real_result` and `tests/test_predictor.py::test_registered_project_artifact_returns_real_model_probabilities`; both are blocked because the pre-existing `models/student-outcome-v0.2.0/metadata.json` is inaccessible in this checkout. No integrity-related failures occurred. Three dependency/framework deprecation warnings were reported.
+**Latest full-suite run:** 102 passed on 2026-12-28. The v0.4.0 clean-worktree suite includes the migration and concurrency coverage added by Member 4. Four dependency/framework deprecation warnings were reported and no tests failed.
 
 **Focused explainability run:** 8 passed on 2026-12-25 (`tests/test_explainability.py`). Synthetic fixtures cover individual and global contribution behavior, exact tree-path additivity with `5e-5` absolute tolerance, multiclass outputs, schema mapping, model consistency, errors and deterministic repetition. The real published model and matching background are also exercised by the predictor/API integration tests.
 
@@ -22,9 +22,9 @@ Run the tracked test suite (the local `models/` directory may be unavailable in 
 
 **Focused v0.4.0 workflow run:** 19 passed on 2026-12-25 (`tests/test_workflow.py`). Coverage includes follow-up creation and updates leaving original prediction fields unchanged; optional prediction linkage; append-only follow-up history; valid/invalid transitions; closed-action protection; Advisor/Administrator permissions; Accept/Override/Dismiss outcomes; original prediction snapshot preservation; invalid actions and outcomes; required override/dismissal reasons; duplicate-review rejection preserving the first review; review-to-prediction linkage; database immutability triggers; audit events; and a synthetic dashboard-client-to-backend flow.
 
-**Focused backend/dashboard run:** 37 passed on 2026-12-25 (`tests/test_workflow.py tests/test_dashboard_frontend.py`). A synthetic cross-layer test drives the dashboard API client against the FastAPI test backend through accept, override, dismissal, follow-up create/update/history and verifies every original prediction snapshot. Other client tests cover authenticated route payloads; component tests confirm original and human-reviewed outcomes render under separate labels.
+**Focused backend/dashboard run:** 40 passed on 2026-12-28 (`tests/test_workflow.py tests/test_dashboard_frontend.py`). The run covers the cross-layer accept/override/dismiss and follow-up workflow, original prediction snapshots, legacy decision migration, and concurrent review attempts. Other client tests cover authenticated route payloads; component tests confirm original and human-reviewed outcomes render under separate labels.
 
-**Member 4 v0.4.0 integration report:** [v0.4.0 integration test report](v0.4.0_integration_test_report.md) records the acceptance areas, test command, exact evidence, and current limitations. The focused backend/dashboard run was rerun on 2026-12-28 with 38 passed.
+**Member 4 v0.4.0 integration report:** [v0.4.0 integration test report](v0.4.0_integration_test_report.md) records the acceptance areas, test command, exact evidence, migration/concurrency checks, and manual browser verification. The focused backend/dashboard run was rerun on 2026-12-28 with 40 passed.
 
 The suite includes:
 
