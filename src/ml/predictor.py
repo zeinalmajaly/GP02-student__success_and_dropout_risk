@@ -4,7 +4,6 @@ from __future__ import annotations
 from functools import lru_cache
 import hashlib
 import json
-import math
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +12,7 @@ import pandas as pd
 
 from src.db.database import PROJECT_ROOT, get_connection
 from src.ml.explain import ExplanationError, explain_prediction
+from src.ml.risk import validate_probabilities
 from src.ml.preprocessing import FEATURE_COLUMNS, OUTCOME_ORDER, PreprocessingError, validate_feature_frame
 
 
@@ -114,10 +114,7 @@ def predict_student(features: dict[str, Any], *, student_id: str | None = None) 
         if predicted not in OUTCOME_ORDER or set(classes) != set(OUTCOME_ORDER):
             raise ValueError("The model returned an unknown or incomplete outcome class set.")
         probabilities = {label: float(raw_probabilities[classes.index(label)]) for label in OUTCOME_ORDER}
-        if any(not math.isfinite(value) or not 0 <= value <= 1 for value in probabilities.values()):
-            raise ValueError("The model returned invalid class probabilities.")
-        if abs(sum(probabilities.values()) - 1.0) > 0.001:
-            raise ValueError("The model probabilities do not sum to 1.")
+        validate_probabilities(probabilities)
     except (AttributeError, IndexError, TypeError, ValueError) as error:
         raise ModelUnavailableError(f"The registered model returned an invalid result: {error}") from error
 

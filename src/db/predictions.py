@@ -10,7 +10,9 @@ import uuid
 from typing import Any
 
 
-OUTCOMES = ("Dropout", "Enrolled", "Graduate")
+from src.ml.risk import RISK_LEVEL_BY_OUTCOME, validate_probabilities
+
+OUTCOMES = tuple(RISK_LEVEL_BY_OUTCOME)
 
 
 def _decode_explanation_factors(serialized: str) -> list[dict[str, Any]]:
@@ -76,14 +78,7 @@ def create_prediction(
     """Persist one trusted model result and its audit event atomically with the caller."""
     if predicted_outcome not in OUTCOMES:
         raise ValueError("predicted_outcome must be Dropout, Enrolled, or Graduate.")
-    if set(probabilities) != set(OUTCOMES):
-        raise ValueError("Probabilities must be provided for Dropout, Enrolled, and Graduate.")
-
-    normalized = {outcome: float(probabilities[outcome]) for outcome in OUTCOMES}
-    if any(value < 0 or value > 1 for value in normalized.values()):
-        raise ValueError("Each outcome probability must be between 0 and 1.")
-    if abs(sum(normalized.values()) - 1.0) > 0.001:
-        raise ValueError("Outcome probabilities must sum to 1.")
+    validate_probabilities(probabilities)
 
     prediction_id = str(uuid.uuid4())
     connection.execute(
@@ -98,9 +93,9 @@ def create_prediction(
             requested_by_user_id,
             model_version_id,
             predicted_outcome,
-            normalized["Dropout"],
-            normalized["Enrolled"],
-            normalized["Graduate"],
+            probabilities["Dropout"],
+            probabilities["Enrolled"],
+            probabilities["Graduate"],
             json.dumps(list(explanation_factors or []), ensure_ascii=False),
         ),
     )

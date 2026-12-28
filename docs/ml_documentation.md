@@ -126,6 +126,19 @@ The [ML reporting design](v0.5.0_ml_reporting_design.md) covers FR-09, FR-27, FR
 
 For model information, use the matching registered version's held-out macro-F1, per-class recalls and confusion matrix. Keep the limitations and human-review notice visible. See design §§4–6 for the schema and verification cases.
 
+### Risk reporting integration
+
+Use `src/ml/risk.py::determine_risk_level(predicted_outcome, probabilities)` with the original model label and a mapping keyed by Dropout, Enrolled and Graduate. For example, `determine_risk_level("Graduate", {"Graduate": 0.7, "Dropout": 0.1, "Enrolled": 0.2})` returns Low. Pass `(None, None)` only for a missing prediction to obtain “Not assessed”. Malformed predictions raise ValueError.
+
+`validate_probabilities(probabilities)` returns None on success. It requires exactly those three labels, finite numeric values from 0 through 1 inclusive and a sum from 0.999 through 1.001 inclusive. Strings and booleans are invalid. This tolerance validates a vector and does not classify risk. `RISK_LEVEL_BY_OUTCOME` is the single classification table. No numeric risk cutoffs apply. Use the model's class labels when converting arrays, as in `src/ml/predictor.py::predict_student()`. For a report row read `probabilities[predicted_outcome]`, including ties.
+
+Call `src/db/administration.py::summarize_cohort(connection, course=None, risk_level=None)` with the application SQLite connection and optional exact course and High/Medium/Low filters. It reads one original prediction per student across versions, newest generated_at then highest rowid. No review data enters the query. A malformed latest vector is excluded without falling back. The existing `get_cohort_report()` wrapper returns only matching items.
+
+Administrator clients use `GET /reports/cohort` and `GET /reports/cohort/export` with the same filters. Read the JSON summary as follows.
+
+- `assessment_counts` counts Assessed, Not assessed and Invalid across the course **before** risk filtering. Missing predictions never enter a risk group.
+- `items`, `counts` (predicted outcomes), `risk_level_counts` and `total` describe assessed matches **after** filtering. Both count maps sum to total. CSV contains only matching items. Each retains its original class probability, version and timestamp.
+
 ## 10. Limitations
 
 The dataset is historical and comes from a particular higher-education setting. Its outcome prevalence, policies, programs, and feature meanings may not transfer to another cohort or institution. The target and available fields constrain the prediction landmark; removing second-semester fields may reduce apparent performance while making the timing more defensible. Sensitive-feature exclusion does not prevent proxy discrimination. Class imbalance can make aggregate scores hide poor recall for a smaller class. No model score establishes causation, a student's future, or whether a particular intervention will help. The prototype has no prospective validation, deployment monitoring, or authority to make decisions.

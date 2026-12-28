@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 import sqlite3
 from typing import Any
 import uuid
 
-
-RISK_LEVEL_BY_OUTCOME = {
-    "Dropout": "High",
-    "Enrolled": "Medium",
-    "Graduate": "Low",
-}
+from src.ml.risk import NOT_ASSESSED, RISK_LEVEL_BY_OUTCOME, determine_risk_level
 
 
 def create_audit_event(
@@ -157,64 +153,77 @@ def get_cohort_report(
     course: str | None,
     risk_level: str | None,
 ) -> list[dict[str, Any]]:
-    """Return latest prediction rows for the requested cohort."""
-    clauses: list[str] = ["prediction_rank = 1"]
-    values: list[Any] = []
-    if course:
-        clauses.append("course = ?")
-        values.append(course)
-    if risk_level:
-        clauses.append(
-            "CASE predicted_outcome "
-            "WHEN 'Dropout' THEN 'High' "
-            "WHEN 'Enrolled' THEN 'Medium' "
-            "WHEN 'Graduate' THEN 'Low' END = ?"
-        )
-        values.append(risk_level)
+    """Return the assessed rows only, preserving the existing report interface."""
+    return summarize_cohort(connection, course=course, risk_level=risk_level).items
 
-    where_sql = f" WHERE {' AND '.join(clauses)}"
+
+@dataclass
+class CohortSummary:
+    items: list[dict[str, Any]]
+    counts: dict[str, int]
+    risk_level_counts: dict[str, int]
+    assessment_counts: dict[str, int]
+
+
+def summarize_cohort(
+    connection: sqlite3.Connection, *, course: str | None = None, risk_level: str | None = None
+) -> CohortSummary:
+    """Count assessment status before risk filtering and matching students once."""
+    if risk_level is not None and risk_level not in RISK_LEVEL_BY_OUTCOME.values():
+        raise ValueError("Unknown risk level.")
     rows = connection.execute(
-        """WITH ranked_predictions AS (
-               SELECT predictions.*,
-                      students.synthetic_name,
-                      students.course,
-                      ROW_NUMBER() OVER (
-                          PARTITION BY predictions.student_id
-                          ORDER BY predictions.generated_at DESC, predictions.rowid DESC
-                      ) AS prediction_rank
-               FROM predictions
-               JOIN students ON students.student_id = predictions.student_id
+        """SELECT s.student_id, s.synthetic_name, s.course, p.prediction_id,
+                  p.predicted_outcome, p.prob_dropout, p.prob_enrolled, p.prob_graduate,
+                  p.model_version_id, p.generated_at
+           FROM students AS s
+           LEFT JOIN predictions AS p ON p.rowid = (
+               SELECT latest.rowid FROM predictions AS latest
+               WHERE latest.student_id = s.student_id
+               ORDER BY latest.generated_at DESC, latest.rowid DESC LIMIT 1
            )
-           SELECT student_id, synthetic_name, course, predicted_outcome,
-                  prob_dropout, prob_enrolled, prob_graduate,
-                  model_version_id, generated_at
-           FROM ranked_predictions"""
-        f"{where_sql} "
-        "ORDER BY student_id",
-        values,
-    ).fetchall()
-
-    items: list[dict[str, Any]] = []
+           WHERE ? IS NULL OR s.course = ?
+           ORDER BY s.student_id""",
+        (course, course),
+    )
+    summary = CohortSummary(
+        items=[],
+        counts=dict.fromkeys(RISK_LEVEL_BY_OUTCOME, 0),
+        risk_level_counts=dict.fromkeys(RISK_LEVEL_BY_OUTCOME.values(), 0),
+        assessment_counts={"Assessed": 0, NOT_ASSESSED: 0, "Invalid": 0},
+    )
     for row in rows:
+        if row["prediction_id"] is None:
+            summary.assessment_counts[NOT_ASSESSED] += 1
+            continue
         outcome = row["predicted_outcome"]
-        probability_key = {
-            "Dropout": "prob_dropout",
-            "Enrolled": "prob_enrolled",
-            "Graduate": "prob_graduate",
-        }[outcome]
-        items.append(
+        probabilities = {
+            "Dropout": row["prob_dropout"],
+            "Enrolled": row["prob_enrolled"],
+            "Graduate": row["prob_graduate"],
+        }
+        try:
+            level = determine_risk_level(outcome, probabilities)
+        except ValueError:
+            summary.assessment_counts["Invalid"] += 1
+            continue
+        summary.assessment_counts["Assessed"] += 1
+        if risk_level is not None and level != risk_level:
+            continue
+        summary.counts[outcome] += 1
+        summary.risk_level_counts[level] += 1
+        summary.items.append(
             {
                 "student_id": row["student_id"],
                 "synthetic_name": row["synthetic_name"],
                 "course": row["course"],
                 "predicted_outcome": outcome,
-                "risk_level": RISK_LEVEL_BY_OUTCOME[outcome],
-                "probability": float(row[probability_key]),
+                "risk_level": level,
+                "probability": probabilities[outcome],
                 "model_version_id": row["model_version_id"],
                 "generated_at": row["generated_at"],
             }
         )
-    return items
+    return summary
 
 
 def _new_id() -> str:

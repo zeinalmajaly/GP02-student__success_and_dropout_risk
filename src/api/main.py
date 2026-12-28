@@ -19,15 +19,15 @@ from pydantic import BaseModel, Field
 
 from src.auth.security import hash_password, hash_session_token, new_session_token, verify_password
 from src.db.administration import (
-    RISK_LEVEL_BY_OUTCOME,
     create_audit_event,
     create_managed_user,
     get_audit_events,
-    get_cohort_report,
+    summarize_cohort,
     get_managed_user,
     update_managed_user,
 )
 from src.db.database import database_connection, initialize_database
+from src.ml.risk import RISK_LEVEL_BY_OUTCOME
 from src.db.predictions import (
     create_prediction,
     get_prediction_explanation,
@@ -285,6 +285,7 @@ class CohortReportResponse(BaseModel):
     items: list[CohortReportItem]
     counts: dict[str, int]
     risk_level_counts: dict[str, int]
+    assessment_counts: dict[str, int]
     total: int
 
 
@@ -962,23 +963,19 @@ def _cohort_report(
     if normalized_risk is not None and normalized_risk not in RISK_LEVEL_BY_OUTCOME.values():
         raise HTTPException(status_code=422, detail="Risk level must be High, Medium, or Low.")
 
-    items = get_cohort_report(
+    summary = summarize_cohort(
         connection,
         course=normalized_course,
         risk_level=normalized_risk,
     )
-    counts = {"Dropout": 0, "Enrolled": 0, "Graduate": 0}
-    risk_level_counts = {"High": 0, "Medium": 0, "Low": 0}
-    for item in items:
-        counts[item["predicted_outcome"]] += 1
-        risk_level_counts[item["risk_level"]] += 1
     return CohortReportResponse(
         course=normalized_course,
         risk_level=normalized_risk,
-        items=[CohortReportItem(**item) for item in items],
-        counts=counts,
-        risk_level_counts=risk_level_counts,
-        total=len(items),
+        items=[CohortReportItem(**item) for item in summary.items],
+        counts=summary.counts,
+        risk_level_counts=summary.risk_level_counts,
+        assessment_counts=summary.assessment_counts,
+        total=len(summary.items),
     )
 
 

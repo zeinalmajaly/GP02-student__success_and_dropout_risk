@@ -9,8 +9,11 @@ from fastapi.testclient import TestClient
 
 from src.api.main import app
 from src.auth.security import hash_password
+from src.db.administration import summarize_cohort
 from src.db.database import get_connection
 from src.db.predictions import create_prediction, register_model_version
+from src.db.workflow import record_prediction_review
+from src.ml.risk import determine_risk_level
 
 
 @pytest.fixture
@@ -137,6 +140,90 @@ def test_cohort_report_filters_latest_predictions_and_groups_risk(
     assert report.json()["risk_level_counts"] == {"High": 1, "Medium": 1, "Low": 0}
     assert high_risk.status_code == 200
     assert [item["student_id"] for item in high_risk.json()["items"]] == ["STU001"]
+
+
+@pytest.mark.parametrize("invalid", [None, "0.8", True, float("nan"), float("inf"), -0.1, 1.1, 0.5])
+def test_invalid_probability_rejected(invalid):
+    with pytest.raises(ValueError):
+        determine_risk_level("Graduate", {"Graduate": 0.2, "Dropout": invalid, "Enrolled": 0})
+
+
+@pytest.mark.parametrize("total", [0.999, 1.001])
+def test_vector_sum_tolerance_is_inclusive(total):
+    vector = {"Enrolled": 0.5, "Graduate": 0, "Dropout": total - 0.5}
+    assert determine_risk_level("Enrolled", vector) == "Medium"
+
+
+def test_risk_uses_original_label_and_validates_complete_vector():
+    assert determine_risk_level(None, None) == "Not assessed"
+    for outcome, expected in [("Dropout", "High"), ("Enrolled", "Medium"), ("Graduate", "Low")]:
+        vector = {"Graduate": 0, "Enrolled": 0, "Dropout": 0}
+        vector[outcome] = 1
+        assert determine_risk_level(outcome, vector) == expected
+    assert determine_risk_level("Graduate", {"Dropout": .5, "Graduate": .5, "Enrolled": 0}) == "Low"
+    for probabilities in [None, {"Graduate": 1}, {"Graduate": 1, "Enrolled": 0, "Dropout": .002}]:
+        with pytest.raises(ValueError):
+            determine_risk_level("Graduate", probabilities)
+
+
+def test_corrupt_latest_vector_does_not_restore_old_group(administration_client):
+    with get_connection() as connection:
+        # Simulate a legacy invalid row in the isolated test database.
+        connection.execute("PRAGMA ignore_check_constraints = ON")
+        connection.execute(
+            """INSERT INTO predictions (prediction_id, student_id, requested_by_user_id,
+                      model_version_id, predicted_outcome, prob_dropout, prob_enrolled,
+                      prob_graduate, generated_at)
+               VALUES ('invalid', 'STU001', 1, 'report-test-model', 'Graduate',
+                       0.1, 0.2, 1.5, '2099-01-01T00:00:00.000Z')"""
+        )
+        connection.execute("PRAGMA ignore_check_constraints = OFF")
+        summary = summarize_cohort(connection, course="171", risk_level="High")
+        assert summary.assessment_counts == {"Assessed": 1, "Not assessed": 0, "Invalid": 1}
+        assert summary.items == []
+        assert sum(summary.risk_level_counts.values()) == 0
+
+
+def test_latest_model_risk_ignores_reviews_and_excludes_unassessed(administration_client):
+    client = administration_client
+    headers = _headers(client, "admin@example.test", "admin-pass")
+    with get_connection() as connection:
+        connection.execute(
+            """INSERT INTO students (student_id, synthetic_name, course, outcome, features_json)
+               VALUES ('STU004', 'Test Student', '171', 'Graduate', '{}')"""
+        )
+        # Equal timestamps exercise the rowid tie-breaker across model versions.
+        register_model_version(connection, model_version_id="new", artifact_path="new.joblib",
+                               intended_use="Testing")
+        connection.execute(
+            """INSERT INTO predictions (prediction_id, student_id, requested_by_user_id,
+                      model_version_id, predicted_outcome, prob_dropout, prob_enrolled,
+                      prob_graduate, generated_at)
+               SELECT 'latest', student_id, 1, 'new', 'Graduate', 0.1, 0.2, 0.7, generated_at
+               FROM predictions WHERE student_id = 'STU001'"""
+        )
+        original = connection.execute("SELECT * FROM predictions ORDER BY rowid").fetchall()
+        record_prediction_review(connection, prediction_id="latest", actor_user_id=1,
+                                 action="Overridden", human_reviewed_outcome="Dropout", reason="Test")
+        third = connection.execute(
+            "SELECT prediction_id FROM predictions WHERE student_id = 'STU003'"
+        ).fetchone()[0]
+        record_prediction_review(connection, prediction_id=third, actor_user_id=1,
+                                 action="Dismissed", reason="Test")
+
+    report = client.get("/reports/cohort?course=171", headers=headers).json()
+    assert report["assessment_counts"] == {"Assessed": 2, "Not assessed": 1, "Invalid": 0}
+    assert report["risk_level_counts"] == {"High": 0, "Medium": 1, "Low": 1}
+    assert report["total"] == 2
+    latest = report["items"][0]
+    assert latest["probability"] == 0.7
+    assert latest["model_version_id"] == "new"
+    assert latest["predicted_outcome"] == "Graduate"
+    assert client.get("/reports/cohort?risk_level=High", headers=headers).json()["total"] == 0
+    csv = client.get("/reports/cohort/export?course=171", headers=headers).text
+    assert csv.count("STU001") == 1 and "STU004" not in csv
+    with get_connection() as connection:
+        assert connection.execute("SELECT * FROM predictions ORDER BY rowid").fetchall() == original
 
 
 def test_csv_export_is_content_complete_and_audited(
