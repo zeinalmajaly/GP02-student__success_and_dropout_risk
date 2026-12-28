@@ -1,6 +1,7 @@
 ﻿"""Focused tests for authenticated frontend API calls and outcome charts."""
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock, Mock
 
 import pytest
@@ -208,6 +209,32 @@ def test_prediction_review_summary_marks_dismissed_outcome_unassigned(monkeypatc
     assert "**Reviewed outcome:** None - no reviewed outcome was assigned" in headings
     assert rendered == ["Insufficient evidence"]
 
+def _contrast_ratio(first, second):
+    def luminance(color):
+        channels = [value / 255 for value in bytes.fromhex(color.lstrip("#"))]
+        red, green, blue = [
+            c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
+        ]
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    low, high = sorted([luminance(first), luminance(second)])
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_fixed_surfaces_meet_normal_text_contrast(monkeypatch):
+    markdown = Mock()
+    monkeypatch.setattr(components.st, "markdown", markdown)
+    components.apply_theme()
+    colors = dict(re.findall(r"--([a-z-]+): (#[0-9a-f]{6});", markdown.call_args.args[0]))
+    for text, surfaces in {
+        "on-navy": ["nav-surface", "action", "action-hover"],
+        "on-highlight": ["highlight", "highlight-hover"],
+        "on-inactive": ["inactive"],
+    }.items():
+        for surface in surfaces:
+            assert _contrast_ratio(colors[text], colors[surface]) >= 4.5, surface
+
+
 def test_outcome_charts_use_real_counts_and_show_percentages(monkeypatch):
     rendered = []
     monkeypatch.setattr(components.st, "plotly_chart", lambda figure, **kwargs: rendered.append((figure, kwargs)))
@@ -225,6 +252,14 @@ def test_outcome_charts_use_real_counts_and_show_percentages(monkeypatch):
     assert sum(int(value) for trace in bars.data for value in trace.y) == 10
     assert all("Share:" in trace.hovertemplate for trace in bars.data)
     assert bar_kwargs["config"]["responsive"] is True
+    for figure in (donut, bars):
+        assert figure.layout.paper_bgcolor is None
+        assert figure.layout.font.color is None
+        hover = figure.layout.hoverlabel
+        assert _contrast_ratio(hover.font.color, hover.bgcolor) >= 4.5
+    for fill in donut.data[0].marker.colors:
+        assert _contrast_ratio(donut.data[0].insidetextfont.color, fill) >= 4.5
+    assert all(trace.textfont.color is None for trace in bars.data)
 
 
 def test_global_importance_chart_sorts_features_and_uses_requested_axis_label(monkeypatch):
@@ -241,6 +276,8 @@ def test_global_importance_chart_sorts_features_and_uses_requested_axis_label(mo
     assert list(figure.data[0].y) == ["Highest importance", "Lower importance"]
     assert list(figure.data[0].x) == [0.12, 0.02]
     assert figure.layout.title.text == "Global Feature Importance"
+    assert figure.layout.title.font.color is None
+    assert figure.layout.yaxis.tickfont.color is None
     assert figure.layout.xaxis.title.text == "Overall Model Importance (average contribution score)"
     assert options["config"]["responsive"] is True
 

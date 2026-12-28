@@ -17,202 +17,86 @@ OUTCOME_COLORS = {"Dropout": "#f2b3a5", "Enrolled": "#f4d68e", "Graduate": "#a5d
 def apply_theme() -> None:
     st.markdown(
         """<style>
-        .stApp { background: #ffffff; color: #182230; }
-        [data-testid="stSidebar"] { background: #172c4a; border-right: 1px solid #233c5e; }
-        [data-testid="stSidebar"] * { color: #f3f6fb !important; }
-        [data-testid="stSidebar"] [data-testid="stTextInput"] input { color: #ffffff !important; -webkit-text-fill-color: #ffffff !important; background: #222222 !important; }
-        [data-testid="stSidebar"] [data-testid="stTextInput"] label,
-        [data-testid="stSidebar"] [data-testid="stTextInput"] label * { color: #f3f6fb !important; }
 
-        /* Main form values use dark text on Streamlit's light input surfaces. */
-        [data-testid="stTextInput"] input,
-        [data-testid="stSelectbox"] input[role="combobox"],
-        [data-testid="stSelectbox"] [role="combobox"],
-        .st-key-student_course_input input,
-        .st-key-student_outcome_input input {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-            opacity: 1 !important;
-        }
-        [data-testid="stSelectbox"] [data-baseweb="select"] > div > div > div:first-child {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-        }
-        [data-testid="stSelectbox"] [role="option"],
-        [data-testid="stSelectbox"] [role="listbox"] *,
-        [data-testid="stSelectboxVirtualDropdown"] * {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
+        :root {
+            --nav-surface: #172c4a;
+            --on-navy: #ffffff;
+            --action: #183b63;
+            --action-hover: #285c8d;
+            --highlight: #dcecf9;
+            --highlight-hover: #c7e0f4;
+            --on-highlight: #10233d;
+            --inactive: #edf1f5;
+            --on-inactive: #405267;
+            --focus: #4386c6;
         }
 
-        [data-testid="stSelectbox"] input::placeholder,
-        [data-testid="stTextInput"] input::placeholder {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-            -webkit-text-stroke: 0 !important;
-            text-shadow: none !important;
-            opacity: 1 !important;
+        /* Native fields and popovers keep their own Streamlit theme. */
+        [data-testid="stSidebar"] {
+            background: var(--nav-surface);
+            border-right: 1px solid #233c5e;
+        }
+        [data-testid="stSidebar"] :is(h2, [data-testid="stCaptionContainer"],
+            [data-testid="stWidgetLabel"], [data-testid="stMarkdownContainer"] strong,
+            [data-testid="stTooltipIcon"], [data-testid="stSidebarCollapseButton"] button,
+            [data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"]) {
+            color: var(--on-navy);
+        }
+        .stApp [data-testid="stCaptionContainer"] { opacity: 1; }
+        [data-testid="InputInstructions"] { display: none; }
+        :is(.stButton, .stFormSubmitButton) button {
+            background: var(--action);
+            color: var(--on-navy);
+            border: 1px solid var(--action);
+            border-radius: 9px;
+            min-height: 2.55rem;
+        }
+        :is(.stButton, .stFormSubmitButton) button:enabled:hover {
+            background: var(--action-hover);
+            color: var(--on-navy);
+            border-color: var(--action-hover);
+        }
+        .stButton button[kind="primary"] {
+            background: var(--highlight);
+            color: var(--on-highlight);
+            border-color: #a9c9e6;
+        }
+        .stButton button[kind="primary"]:enabled:hover {
+            background: var(--highlight-hover);
+            color: var(--on-highlight);
+            border-color: #80add3;
+        }
+        :is(.stButton, .stFormSubmitButton) button:disabled {
+            background: var(--inactive);
+            color: var(--on-inactive);
+            border-color: #cbd5df;
+            opacity: 1;
+            cursor: not-allowed;
+        }
+        :is(.stButton, .stFormSubmitButton) button:focus-visible {
+            outline: 3px solid var(--focus);
+            outline-offset: 2px;
+        }
+        :is(input, textarea)::placeholder { color: currentColor; opacity: .8; }
+        .stMain :is([data-testid="stCaptionContainer"], [data-testid="stMetricLabel"],
+            [data-testid="stAlert"] [data-testid="stMarkdownContainer"]) {
+            color: inherit;
         }
 
-        [data-testid="stTextInput"] label, [data-testid="stSelectbox"] label,
-        [data-testid="stTextInput"] label *, [data-testid="stSelectbox"] label * { color: #ffffff !important; }
+        .dashboard-kicker { font-size: .78rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
+        .dashboard-title { font-size: 2rem; font-weight: 750; margin: .15rem 0 .35rem; }
+        .dashboard-subtitle { margin-bottom: 1.5rem; }
 
-        [data-testid="stSidebar"] [data-testid="stRadio"] label { background: transparent; border-radius: 8px; padding: .25rem .45rem; }
-        [data-testid="stSidebar"] [data-testid="stRadio"] label:hover { background: #284568; }
-        [data-testid="stSidebar"] [data-testid="stRadio"] label p { color: #f3f6fb !important; }
+        .metric-card { border: 1px solid color-mix(in srgb, currentColor 24%, transparent); border-radius: 14px; padding: 1.05rem 1.15rem; min-height: 118px; box-shadow: 0 3px 12px #172c4a0a; }
+        .metric-label { font-size: .84rem; }
+        .metric-value { font-size: 1.7rem; font-weight: 750; margin-top: .3rem; }
+        .metric-detail { font-size: .82rem; font-weight: 600; margin-top: .15rem; }
 
-        [data-testid="InputInstructions"] { display: none !important; }
-        .stButton > button, div[data-testid="stFormSubmitButton"] button { background: #183b63; color: #ffffff; border: 1px solid #183b63; border-radius: 9px; min-height: 2.55rem; }
-        .stButton > button:hover, div[data-testid="stFormSubmitButton"] button:hover { background: #285c8d; color: #ffffff; border-color: #285c8d; }
-
-        div[data-testid="stButton"] button[kind="primary"] { background: #dcecf9 !important; color: #172c4a !important; border-color: #a9c9e6 !important; }
-        div[data-testid="stButton"] button[kind="primary"]:hover { background: #c7e0f4 !important; color: #10233d !important; border-color: #80add3 !important; }
-        div[data-testid="stButton"] button[kind="primary"]:focus-visible { outline: 3px solid #4386c6 !important; outline-offset: 2px; }
-        div[data-testid="stButton"] button[kind="primary"]:disabled { background: #edf1f5 !important; color: #536579 !important; border-color: #cbd5df !important; opacity: 1 !important; cursor: not-allowed; }
-
-        .dashboard-kicker { color: #2f6f9f; font-size: .78rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
-        .dashboard-title { color: #172c4a; font-size: 2rem; font-weight: 750; margin: .15rem 0 .35rem; }
-        .dashboard-subtitle { color: #617087; margin-bottom: 1.5rem; }
-
-        .metric-card { border: 1px solid #dce7f2; background: #fff; border-radius: 14px; padding: 1.05rem 1.15rem; min-height: 118px; box-shadow: 0 3px 12px #172c4a0a; }
-        .metric-label { color: #64748b; font-size: .84rem; }
-        .metric-value { color: #172c4a; font-size: 1.7rem; font-weight: 750; margin-top: .3rem; }
-        .metric-detail { color: #2f6f9f; font-size: .82rem; font-weight: 600; margin-top: .15rem; }
-
-        .login-brand { text-align: center; color: #172c4a; font-size: 1.65rem; font-weight: 750; letter-spacing: -.02em; margin-bottom: .25rem; }
-        .login-caption { text-align: center; color: #64748b; margin-bottom: 1.4rem; }
+        .login-brand { text-align: center; font-size: 1.65rem; font-weight: 750; letter-spacing: -.02em; margin-bottom: .25rem; }
+        .login-caption { text-align: center; margin-bottom: 1.4rem; }
 
         div[data-testid="stForm"] { border: 0; }
 
-        /* Make student profile metric labels and values readable */
-        [data-testid="stMetric"],
-        [data-testid="stMetric"] * {
-            color: #172c4a !important;
-            -webkit-text-fill-color: #172c4a !important;
-            opacity: 1 !important;
-        }
-
-        [data-testid="stMetricLabel"],
-        [data-testid="stMetricValue"],
-        [data-testid="stMetricLabel"] *,
-        [data-testid="stMetricValue"] * {
-            color: #000000 !important;
-            -webkit-text-fill-color: #000000 !important;
-            opacity: 1 !important;
-        }
-
-
-        </style>""",
-        unsafe_allow_html=True,
-    )
-
-
-
-
-def apply_black_text_to_light_page() -> None:
-    """Keep text readable on the light login and prediction page surfaces."""
-    st.markdown(
-        """<style>
-        [data-testid="stAppViewContainer"] main p,
-        [data-testid="stAppViewContainer"] main h1,
-        [data-testid="stAppViewContainer"] main h2,
-        [data-testid="stAppViewContainer"] main h3,
-        [data-testid="stAppViewContainer"] main h4,
-        [data-testid="stAppViewContainer"] main label,
-        [data-testid="stAppViewContainer"] main label *,
-        [data-testid="stAppViewContainer"] main [data-testid="stMarkdownContainer"] *,
-        [data-testid="stAppViewContainer"] main [data-testid="stCaptionContainer"] *,
-        [data-testid="stAppViewContainer"] main [data-testid="stWidgetLabel"] *,
-        [data-testid="stAppViewContainer"] main .login-brand,
-        [data-testid="stAppViewContainer"] main .login-caption,
-        [data-testid="stAppViewContainer"] main .dashboard-kicker,
-        [data-testid="stAppViewContainer"] main .dashboard-title,
-        [data-testid="stAppViewContainer"] main .dashboard-subtitle {
-            color: #000000 !important;
-            -webkit-text-fill-color: #000000 !important;
-        }
-        [data-testid="stAppViewContainer"] main [data-testid="stAlert"],
-        [data-testid="stAppViewContainer"] main [data-testid="stAlert"] * {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-        }
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details:not([open]) > summary,
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details:not([open]) > summary *,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details:not([open]) > summary,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details:not([open]) > summary *,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details:not([open]) > summary,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details:not([open]) > summary * {
-            color: #000000 !important;
-            -webkit-text-fill-color: #000000 !important;
-        }
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details[open] > summary,
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details[open] > summary *,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details[open] > summary,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details[open] > summary *,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details[open] > summary,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details[open] > summary * {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-        }
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details[open] > summary:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] details[open] > summary:hover *,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details[open] > summary:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] details[open] > summary:hover *,
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details[open] > summary:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] details[open] > summary *:hover {
-            color: #000000 !important;
-            -webkit-text-fill-color: #000000 !important;
-        }
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_submit_"] button,
-        [data-testid="stAppViewContainer"] main [class*="st-key-override_prediction_"] [data-testid="stFormSubmitButton"] button,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_submit_"] button,
-        [data-testid="stAppViewContainer"] main [class*="st-key-dismiss_prediction_"] [data-testid="stFormSubmitButton"] button,
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_submit_"] button,
-        [data-testid="stAppViewContainer"] main [class*="st-key-create_follow_up_"] [data-testid="stFormSubmitButton"] button,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_submit_"] button:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-override_prediction_"] [data-testid="stFormSubmitButton"] button:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_submit_"] button:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-dismiss_prediction_"] [data-testid="stFormSubmitButton"] button:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_submit_"] button:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-create_follow_up_"] [data-testid="stFormSubmitButton"] button:hover {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-        }
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] button,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] button,
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] button,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_override_expander_"] button:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-review_dismiss_expander_"] button:hover,
-        [data-testid="stAppViewContainer"] main [class*="st-key-follow_up_create_expander_"] button:hover {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-        }
-        [data-testid="stAppViewContainer"] main input,
-        [data-testid="stAppViewContainer"] main textarea,
-        [data-testid="stAppViewContainer"] main [role="combobox"] {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-        }
-        [data-testid="stAppViewContainer"] main input:not([type="checkbox"]):not([type="radio"]),
-        [data-testid="stAppViewContainer"] main textarea,
-        [data-testid="stAppViewContainer"] main [data-testid="stSelectbox"] [data-baseweb="select"] > div {
-            background-color: #222222 !important;
-            border-color: #777777 !important;
-        }
-        [data-testid="stAppViewContainer"] main input::placeholder,
-        [data-testid="stAppViewContainer"] main textarea::placeholder {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-            opacity: 1 !important;
-        }
-        [data-testid="stAppViewContainer"] main [data-testid="stSelectbox"] [data-baseweb="select"] > div > div > div:first-child,
-        [data-testid="stAppViewContainer"] [data-testid="stSelectbox"] [role="option"],
-        [data-testid="stAppViewContainer"] [data-testid="stSelectbox"] [role="listbox"] *,
-        [data-testid="stAppViewContainer"] [data-testid="stSelectboxVirtualDropdown"] * {
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-            background-color: #222222 !important;
-        }
         </style>""",
         unsafe_allow_html=True,
     )
@@ -258,16 +142,16 @@ def _outcome_data(counts: Mapping[str, int]) -> pd.DataFrame:
 
 
 def _apply_chart_contrast(fig: Any) -> None:
-    """Use explicit high-contrast text and surfaces for Plotly charts."""
+    """Let Streamlit repaint Plotly text, grids and surfaces on theme changes."""
     fig.update_layout(
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#ffffff",
-        font=dict(family="Arial, sans-serif", size=13, color="#000000"),
-        title_font=dict(family="Arial, sans-serif", size=18, color="#000000"),
-        legend=dict(font=dict(color="#000000", size=12), title_font=dict(color="#000000", size=12)),
-        hoverlabel=dict(bgcolor="#ffffff", font=dict(color="#000000")),
+        font=dict(family="Arial, sans-serif", size=13),
+        title_font=dict(family="Arial, sans-serif", size=18),
+        legend=dict(font=dict(size=12), title_font=dict(size=12)),
+        hoverlabel=dict(bgcolor="#ffffff", font=dict(color="#10233d")),
     )
-    fig.update_traces(textfont=dict(color="#000000", size=13))
+    fig.update_traces(textfont=dict(size=13))
+    # Pie labels sit on the same light outcome fills in either theme.
+    fig.update_traces(selector=dict(type="pie"), insidetextfont=dict(color="#10233d"))
 
 
 def outcome_chart(counts: Mapping[str, int]) -> None:
@@ -299,7 +183,6 @@ def outcome_chart(counts: Mapping[str, int]) -> None:
         margin=dict(t=55, b=10, l=10, r=10),
         height=360,
         autosize=True,
-        paper_bgcolor="#ffffff",
     )
     _apply_chart_contrast(fig)
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
@@ -332,11 +215,8 @@ def outcome_bar_chart(counts: Mapping[str, int]) -> None:
         margin=dict(t=55, b=10, l=10, r=10),
         height=360,
         autosize=True,
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#ffffff",
     )
-    fig.update_xaxes(title_font=dict(color="#172c4a"), tickfont=dict(color="#000000"), linecolor="#aebdcd")
-    fig.update_yaxes(rangemode="tozero", gridcolor="#000000", title_font=dict(color="#000000"), tickfont=dict(color="#000000"), linecolor="#000000")
+    fig.update_yaxes(rangemode="tozero")
     _apply_chart_contrast(fig)
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
 
@@ -395,14 +275,10 @@ def global_feature_importance_chart(result: Mapping[str, Any]) -> None:
     fig.update_yaxes(
         categoryorder="array",
         categoryarray=list(reversed(data["Feature"].tolist())),
-        tickfont=dict(size=11, color="#000000"),
+        tickfont=dict(size=11),
     )
-    fig.update_xaxes(rangemode="tozero", gridcolor="#dce7f2")
+    fig.update_xaxes(rangemode="tozero")
     _apply_chart_contrast(fig)
-    fig.update_layout(title_font=dict(color="#000000"))
-    fig.update_xaxes(tickfont=dict(color="#000000"), title_font=dict(color="#000000"))
-    fig.update_yaxes(tickfont=dict(color="#000000"), title_font=dict(color="#000000"))
-    fig.update_traces(textfont=dict(color="#000000"))
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
 
 
@@ -463,19 +339,11 @@ def prediction_result(prediction: Mapping[str, Any], chart_instance: str = "main
                 showlegend=False,
                 xaxis_title=None,
                 yaxis_title="Probability",
-                yaxis=dict(range=[0, 1], tickformat=".0%", gridcolor="#BEBEBE", linecolor="#BEBEBE"),
+                yaxis=dict(range=[0, 1], tickformat=".0%"),
                 margin=dict(t=50, b=10, l=10, r=10),
                 height=280,
             )
             _apply_chart_contrast(fig)
-            fig.update_layout(
-                font=dict(family="Arial, sans-serif", color="#000000"),
-                title_font=dict(family="Arial, sans-serif", color="#000000"),
-                hoverlabel=dict(bgcolor="#ffffff", font=dict(color="#000000")),
-            )
-            fig.update_xaxes(tickfont=dict(color="#000000"), title_font=dict(color="#000000"))
-            fig.update_yaxes(tickfont=dict(color="#000000"), title_font=dict(color="#000000"))
-            fig.update_traces(textfont=dict(color="#000000"))
             prediction_id = prediction.get("prediction_id")
             if not isinstance(prediction_id, str) or not prediction_id.strip():
                 prediction_id = f"{prediction.get('student_id', 'unknown')}_{prediction.get('generated_at', 'unknown')}"

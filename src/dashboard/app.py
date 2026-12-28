@@ -8,7 +8,6 @@ import streamlit as st
 
 from src.dashboard.api_client import APIClient, APIError, DEFAULT_API_BASE_URL
 from src.dashboard.components import (
-    apply_black_text_to_light_page,
     apply_theme,
     decision_support_notice,
     global_feature_importance_chart,
@@ -478,7 +477,6 @@ def display_feature_section(title: str, fields: list[tuple[str, str]], features:
             columns[index % 2].metric(label, shown_value)
 
 if not st.session_state.user or not st.session_state.access_token:
-    apply_black_text_to_light_page()
     with st.sidebar:
         st.markdown("## 🎓 Student Success")
         st.caption("Authorized Advisor and Administrator access")
@@ -755,7 +753,6 @@ elif page == "Student Profile":
         except APIError as exc:
             show_api_error(exc, "load this student profile")
 elif page == "Student Prediction":
-    apply_black_text_to_light_page()
     page_heading(
         "Student Prediction",
         "Generate an academic outcome prediction for a selected student.",
@@ -923,15 +920,10 @@ elif page == "Student Prediction":
             )
             history_style = (
                 history_frame.style
-                .set_properties(**{
-                    "background-color": "#ffffff",
-                    "color": "#000000",
-                    "border": "1px solid #000000",
-                })
                 .set_table_styles([
-                    {"selector": "table", "props": [("width", "100%"), ("border-collapse", "collapse"), ("border", "1px solid #000000"), ("border-radius", "0")]},
-                    {"selector": "th", "props": [("background-color", "#ffffff"), ("color", "#000000"), ("border", "1px solid #000000"), ("border-radius", "0"), ("font-size", "1.05rem"), ("font-weight", "bold"), ("text-align", "center")]},
-                    {"selector": "td", "props": [("border", "1px solid #000000"), ("border-radius", "0"), ("text-align", "center")]},
+                    {"selector": "table", "props": [("width", "100%"), ("border-collapse", "collapse"), ("border", "1px solid currentColor"), ("border-radius", "0")]},
+                    {"selector": "th", "props": [("border", "1px solid currentColor"), ("border-radius", "0"), ("font-size", "1.05rem"), ("font-weight", "bold"), ("text-align", "center")]},
+                    {"selector": "td", "props": [("border", "1px solid currentColor"), ("border-radius", "0"), ("text-align", "center")]},
                     {"selector": "td.col0", "props": [("text-align", "center"), ("font-size", "0.9rem"), ("font-weight", "bold")]},
                 ])
                 .hide(axis="index")
