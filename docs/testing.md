@@ -24,6 +24,8 @@ Run the tracked test suite (the local `models/` directory may be unavailable in 
 
 **Focused backend/dashboard run:** 37 passed on 2026-12-25 (`tests/test_workflow.py tests/test_dashboard_frontend.py`). A synthetic cross-layer test drives the dashboard API client against the FastAPI test backend through accept, override, dismissal, follow-up create/update/history and verifies every original prediction snapshot. Other client tests cover authenticated route payloads; component tests confirm original and human-reviewed outcomes render under separate labels.
 
+**Member 4 v0.4.0 integration report:** [v0.4.0 integration test report](v0.4.0_integration_test_report.md) records the acceptance areas, test command, exact evidence, and current limitations. The focused backend/dashboard run was rerun on 2026-12-28 with 38 passed.
+
 The suite includes:
 
 - `tests/test_api.py`: login validation, authentication, Advisor/Administrator permissions, logout, student search by ID and name, combined course/outcome filters, pagination, profile lookup, outcome summary, real-model prediction persistence (blocked when local model metadata is unavailable), prediction history retrieval, invalid/unavailable-model handling, and explanation retrieval by prediction ID.
