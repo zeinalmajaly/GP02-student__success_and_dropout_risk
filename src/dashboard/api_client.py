@@ -29,6 +29,7 @@ class APIClient:
             raise APIError("Sign in is required to access this resource.", status_code=401)
 
     def _request(self, method: str, path: str, **kwargs: Any) -> Any:
+        response_format = kwargs.pop("_response_format", "json")
         headers = dict(kwargs.pop("headers", {}))
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
@@ -49,6 +50,8 @@ class APIClient:
             raise APIError(str(detail) or f"API request failed ({response.status_code}).", response.status_code)
         if response.status_code == 204 or not response.content:
             return None
+        if response_format == "text":
+            return response.text
         try:
             return response.json()
         except ValueError as exc:
@@ -85,6 +88,72 @@ class APIClient:
     def outcome_summary(self) -> dict[str, Any]:
         self._require_token()
         return self._request("GET", "/dashboard/outcomes")
+
+    def cohort_report(
+        self, *, course: str | None = None, risk_level: str | None = None
+    ) -> dict[str, Any]:
+        """Fetch the existing Administrator cohort report with optional filters."""
+        self._require_token()
+        params: dict[str, str] = {}
+        if course:
+            params["course"] = course
+        if risk_level:
+            params["risk_level"] = risk_level
+        return self._request("GET", "/reports/cohort", params=params)
+
+    def export_cohort_report(
+        self, *, course: str | None = None, risk_level: str | None = None
+    ) -> str:
+        """Fetch the existing filtered cohort CSV export."""
+        self._require_token()
+        params: dict[str, str] = {}
+        if course:
+            params["course"] = course
+        if risk_level:
+            params["risk_level"] = risk_level
+        return self._request(
+            "GET", "/reports/cohort/export", params=params, _response_format="text"
+        )
+
+    def create_user(
+        self, *, email: str, full_name: str, password: str, role: str
+    ) -> dict[str, Any]:
+        """Create a staff account through the existing Administrator endpoint."""
+        self._require_token()
+        return self._request(
+            "POST",
+            "/admin/users",
+            json={"email": email, "full_name": full_name, "password": password, "role": role},
+        )
+
+    def update_user(
+        self, user_id: int, *, role: str | None = None, is_active: bool | None = None
+    ) -> dict[str, Any]:
+        """Change supported account role or activation fields."""
+        self._require_token()
+        payload: dict[str, Any] = {}
+        if role is not None:
+            payload["role"] = role
+        if is_active is not None:
+            payload["is_active"] = is_active
+        return self._request("PATCH", f"/admin/users/{user_id}", json=payload)
+
+    def audit_events(
+        self,
+        *,
+        page: int = 1,
+        page_size: int = 50,
+        action: str | None = None,
+        target_type: str | None = None,
+    ) -> dict[str, Any]:
+        """Fetch a page of audit events using the filters supported by the API."""
+        self._require_token()
+        params: dict[str, Any] = {"page": page, "page_size": page_size}
+        if action:
+            params["action"] = action
+        if target_type:
+            params["target_type"] = target_type
+        return self._request("GET", "/admin/audit-events", params=params)
 
     def student_profile(self, student_id: str) -> dict[str, Any]:
         self._require_token()

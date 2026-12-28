@@ -130,6 +130,56 @@ def kpi_cards(total: int, counts: Mapping[str, int]) -> None:
         )
 
 
+def cohort_summary_cards(total: int, risk_counts: Mapping[str, int]) -> None:
+    """Show the filtered report total and the API's risk-level counts."""
+    cards = (
+        ("Students in report", total, "Matching assessed students"),
+        ("High risk", int(risk_counts.get("High", 0)), "Based on original prediction"),
+        ("Medium risk", int(risk_counts.get("Medium", 0)), "Based on original prediction"),
+        ("Low risk", int(risk_counts.get("Low", 0)), "Based on original prediction"),
+    )
+    columns = st.columns(4)
+    for column, (label, count, detail) in zip(columns, cards):
+        column.markdown(
+            f'<div class="metric-card"><div class="metric-label">{label}</div>'
+            f'<div class="metric-value">{count:,}</div><div class="metric-detail">{detail}</div></div>',
+            unsafe_allow_html=True,
+        )
+
+
+def risk_level_chart(counts: Mapping[str, int]) -> None:
+    """Chart risk groups returned by the cohort report endpoint."""
+    data = pd.DataFrame(
+        [{"Risk level": level, "Students": int(counts.get(level, 0))}
+         for level in ("High", "Medium", "Low")]
+    )
+    if int(data["Students"].sum()) == 0:
+        st.info("There are no assessed students in this filtered cohort.")
+        return
+    fig = px.bar(
+        data,
+        x="Risk level",
+        y="Students",
+        color="Risk level",
+        color_discrete_map={"High": "#c95b55", "Medium": "#d9a441", "Low": "#4b9b7e"},
+        category_orders={"Risk level": ["High", "Medium", "Low"]},
+        text="Students",
+    )
+    fig.update_traces(texttemplate="%{y:,}", textposition="outside", cliponaxis=False)
+    fig.update_layout(
+        title="Students by Risk Level",
+        showlegend=False,
+        xaxis_title="Risk level",
+        yaxis_title="Students",
+        margin=dict(t=55, b=10, l=10, r=10),
+        height=360,
+        autosize=True,
+    )
+    fig.update_yaxes(rangemode="tozero")
+    _apply_chart_contrast(fig)
+    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+
+
 def _outcome_data(counts: Mapping[str, int]) -> pd.DataFrame:
     data = pd.DataFrame(
         [{"Outcome": name, "Students": int(counts.get(name, 0))} for name in OUTCOME_COLORS]

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+import json
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -9,6 +11,7 @@ import streamlit as st
 from src.dashboard.api_client import APIClient, APIError, DEFAULT_API_BASE_URL
 from src.dashboard.components import (
     apply_theme,
+    cohort_summary_cards,
     decision_support_notice,
     global_feature_importance_chart,
     kpi_cards,
@@ -18,6 +21,7 @@ from src.dashboard.components import (
     prediction_explanation,
     prediction_review_summary,
     prediction_result,
+    risk_level_chart,
 )
 
 st.set_page_config(page_title="AI Student Success Support System", page_icon="🎓", layout="wide")
@@ -37,6 +41,10 @@ if "students_current_page" not in st.session_state:
     st.session_state.students_current_page = 1
 if "applied_student_filters" not in st.session_state:
     st.session_state.applied_student_filters = {"search": "", "course": None, "outcome": None}
+if "audit_current_page" not in st.session_state:
+    st.session_state.audit_current_page = 1
+if "applied_audit_filters" not in st.session_state:
+    st.session_state.applied_audit_filters = {"action": "", "target_type": ""}
 
 
 def sign_out() -> None:
@@ -54,6 +62,8 @@ def sign_out() -> None:
     st.session_state.pop("prediction_history_cache_user_id", None)
     st.session_state.pop("prediction_history_next_order", None)
     st.session_state.pop("latest_prediction", None)
+    st.session_state.pop("cohort_export_csv", None)
+    st.session_state.pop("cohort_export_filters", None)
     st.rerun()
 
 
@@ -67,6 +77,8 @@ def return_to_login() -> None:
     st.session_state.pop("prediction_history_cache_user_id", None)
     st.session_state.pop("prediction_history_next_order", None)
     st.session_state.pop("latest_prediction", None)
+    st.session_state.pop("cohort_export_csv", None)
+    st.session_state.pop("cohort_export_filters", None)
     st.rerun()
 
 
@@ -82,6 +94,65 @@ def show_api_error(exc: APIError, action: str) -> None:
         st.error(f"We could not {action}. {exc}")
 
 
+def show_admin_api_error(exc: APIError, action: str) -> None:
+    """Show account-management errors without using student-specific wording."""
+    if exc.status_code == 401:
+        st.error("Your session has expired. Please sign in again.")
+        return_to_login()
+    elif exc.status_code == 403:
+        st.error("Only an authorized Administrator can perform this operation.")
+    elif exc.status_code == 404:
+        st.error(f"The requested record for {action} was not found.")
+    elif exc.status_code in {400, 422}:
+        st.error(f"The API rejected the request to {action}. Check the entered account details.")
+    else:
+        st.error(f"We could not {action}. {exc}")
+
+
+def _format_audit_timestamp(value: object) -> str:
+    """Format API ISO timestamps for the audit table and preserve invalid values."""
+    if not isinstance(value, str) or not value.strip():
+        return "Not available"
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return value
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone()
+    return parsed.strftime("%d %b %Y, %H:%M %Z").strip()
+
+
+def _safe_audit_details(value: object) -> object:
+    """Redact credential-like detail keys before rendering audit JSON."""
+    sensitive_fragments = ("password", "token", "secret", "credential", "hash")
+    if isinstance(value, dict):
+        return {
+            str(key): "[redacted]"
+            if any(fragment in str(key).casefold() for fragment in sensitive_fragments)
+            else _safe_audit_details(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_safe_audit_details(item) for item in value]
+    return value
+
+
+def _load_model_metadata() -> dict[str, object] | None:
+    """Read the published model metadata without loading or changing the model."""
+    metadata_path = (
+        Path(__file__).resolve().parents[2]
+        / "models"
+        / "student-outcome-v0.2.0"
+        / "metadata.json"
+    )
+    try:
+        with metadata_path.open("r", encoding="utf-8") as metadata_file:
+            metadata = json.load(metadata_file)
+    except (OSError, json.JSONDecodeError):
+        return None
+    return metadata if isinstance(metadata, dict) else None
+
+
 def navigate_to_profile(student_id: str) -> None:
     st.session_state.selected_student_id = student_id
     st.session_state.current_page = "Student Profile"
@@ -90,6 +161,26 @@ def navigate_to_profile(student_id: str) -> None:
 def navigate_to_students() -> None:
     st.session_state.selected_student_id = None
     st.session_state.current_page = "Student List"
+
+
+def available_courses(client: APIClient) -> list[str]:
+    """Load the course choices through the existing paginated student endpoint."""
+    if "available_courses" not in st.session_state:
+        first_page = client.list_students(page=1, page_size=100)
+        courses = {
+            item["course"]
+            for item in first_page.get("items", [])
+            if item.get("course") is not None and str(item["course"]).strip()
+        }
+        for page_number in range(2, int(first_page.get("total_pages", 0)) + 1):
+            result = client.list_students(page=page_number, page_size=100)
+            courses.update(
+                item["course"]
+                for item in result.get("items", [])
+                if item.get("course") is not None and str(item["course"]).strip()
+            )
+        st.session_state.available_courses = sorted(courses, key=lambda value: str(value))
+    return st.session_state.available_courses
 
 
 def remember_prediction_history(records: list[dict], user_id: int) -> None:
@@ -458,6 +549,10 @@ def change_student_page(delta: int) -> None:
     st.session_state.students_current_page = max(1, st.session_state.students_current_page + delta)
 
 
+def change_audit_page(delta: int) -> None:
+    st.session_state.audit_current_page = max(1, st.session_state.audit_current_page + delta)
+
+
 def display_feature_section(title: str, fields: list[tuple[str, str]], features: dict) -> None:
     """Render requested profile fields in a card, using exact dataset keys."""
     with st.container(border=True):
@@ -529,11 +624,22 @@ with st.sidebar:
     if st.button("Dashboard", key="nav_dashboard", use_container_width=True):
         st.session_state.current_page = "Dashboard"
 
+    if st.button("Model Limitations", key="nav_model_limitations", use_container_width=True):
+        st.session_state.current_page = "Model Limitations"
+
     if st.button("Student List", key="nav_students", use_container_width=True):
         st.session_state.current_page = "Student List"
 
     if st.button("Student Prediction", key="nav_prediction", use_container_width=True):
         st.session_state.current_page = "Student Prediction"
+
+    if st.session_state.user.get("role") == "Administrator":
+        if st.button("User Management", key="nav_user_management", use_container_width=True):
+            st.session_state.current_page = "User Management"
+        if st.button("Audit Logs", key="nav_audit_logs", use_container_width=True):
+            st.session_state.current_page = "Audit Logs"
+        if st.button("Cohort Reports", key="nav_cohort_reports", use_container_width=True):
+            st.session_state.current_page = "Cohort Reports"
 
     if st.session_state.selected_student_id:
         if st.button("Student Profile", key="nav_profile", use_container_width=True):
@@ -586,6 +692,538 @@ if page == "Dashboard":
             outcome_bar_chart(counts)
     except APIError as exc:
         show_api_error(exc, "load dashboard outcomes")
+elif page == "Model Limitations":
+    page_heading(
+        "Model Limitations",
+        "Understand what this model can and cannot tell you before using a prediction.",
+        "MODEL INFORMATION",
+    )
+    st.warning(
+        "Predictions are decision-support information, not guaranteed outcomes or automatic "
+        "decisions about students. Advisor judgment and the student's broader context remain important."
+    )
+    metadata = _load_model_metadata()
+    if metadata is None:
+        st.warning(
+            "Published model metadata is unavailable in this environment. Version-specific "
+            "metadata details are not documented here."
+        )
+        model_version = "Not documented in available metadata"
+        algorithm = "Not documented in available metadata"
+        dataset = {}
+    else:
+        model_version = metadata.get("model_version_id", "Not documented")
+        algorithm = metadata.get("algorithm", "Not documented")
+        dataset_value = metadata.get("dataset")
+        dataset = dataset_value if isinstance(dataset_value, dict) else {}
+
+    version_col, algorithm_col, data_col = st.columns(3)
+    version_col.metric("Model version", str(model_version))
+    algorithm_col.metric("Model type", str(algorithm))
+    record_count = dataset.get("records")
+    data_col.metric(
+        "Historical source records",
+        f"{record_count:,}" if isinstance(record_count, int) else "Not documented",
+    )
+
+    st.markdown("### Model purpose and intended use")
+    class_order = metadata.get("class_order") if metadata else None
+    classes = ", ".join(str(label) for label in class_order) if isinstance(class_order, list) else "Dropout, Enrolled, and Graduate"
+    st.write(
+        f"The model estimates one of the documented student outcome classes: {classes}. "
+        "The prediction landmark is the end of the first semester. Authorized staff may review "
+        "an estimate alongside the student record and other relevant context."
+    )
+    intended_use = metadata.get("intended_use") if metadata else None
+    if isinstance(intended_use, str) and intended_use.strip():
+        st.info(intended_use)
+    else:
+        st.info("Intended use is not documented in the available model metadata.")
+    st.write(
+        "Do not use estimates to make admission, progression, dismissal, scholarship, eligibility, "
+        "or support-access decisions. Do not automatically trigger an intervention or follow-up."
+    )
+
+    st.markdown("### Training data")
+    source = dataset.get("source") or (metadata.get("dataset_source") if metadata else None)
+    source_feature_count = dataset.get("source_feature_count")
+    st.write(
+        f"The published metadata identifies the source as **{source}**. The source dataset "
+        f"contains **{source_feature_count} predictor fields** when that count is documented. "
+        "It consists of historical records from a particular higher-education setting; that "
+        "population may differ from the students and policies where this dashboard is used."
+        if isinstance(source, str) and isinstance(source_feature_count, int)
+        else "The source dataset or its feature count is not fully documented in the available metadata."
+    )
+    st.write(
+        "The documented input timing is at the end of the first semester, using enrollment "
+        "information and first-semester academic results. Source records do not establish when "
+        "every field became available, so check that the information was available at that time."
+    )
+    target_counts = dataset.get("target_counts")
+    if isinstance(target_counts, dict) and target_counts:
+        st.caption("Recorded outcome counts in the source dataset (not dashboard predictions):")
+        st.dataframe(
+            pd.DataFrame(
+                [{"Recorded outcome": label, "Source records": count}
+                 for label, count in target_counts.items()]
+            ),
+            hide_index=True,
+            use_container_width=True,
+        )
+
+    st.markdown("### Known limitations")
+    known_limitations = metadata.get("known_limitations") if metadata else None
+    if isinstance(known_limitations, list) and known_limitations:
+        for limitation in known_limitations:
+            if isinstance(limitation, str) and limitation.strip():
+                st.markdown(f"- {limitation}")
+    else:
+        st.info("Known limitations are not documented in the available model metadata.")
+    st.warning(
+        "The project documentation reports no prospective validation or deployment monitoring. "
+        "Performance on future cohorts is therefore not established."
+    )
+
+    st.markdown("### Potential sources of bias")
+    st.write(
+        "Gender, nationality, marital status, and age at enrollment are excluded from model "
+        "inputs. Other retained features, including prior qualifications and financial indicators, "
+        "may still correlate with sensitive attributes. Excluding sensitive fields does not prove "
+        "the model is fair."
+    )
+    st.warning(
+        "The evaluation does not include a subgroup fairness audit. Differences in errors across "
+        "groups are not documented. Do not infer ability, motivation, or protected characteristics from a score."
+    )
+
+    st.markdown("### Prediction uncertainty")
+    st.write(
+        "A probability is the model's score for one outcome class. Probability calibration has not "
+        "been established, so a displayed value such as 0.8 is not evidence that 80% of comparable "
+        "students will have that outcome. The model can make both false-positive and false-negative errors."
+    )
+    st.info(
+        "A Low risk label does not rule out a student needing support, and a High risk label does "
+        "not establish that the predicted outcome will happen."
+    )
+
+    st.markdown("### Interpreting risk levels")
+    risk_rows = [
+        {"Original predicted outcome": "Dropout", "Displayed risk level": "High"},
+        {"Original predicted outcome": "Enrolled", "Displayed risk level": "Medium"},
+        {"Original predicted outcome": "Graduate", "Displayed risk level": "Low"},
+    ]
+    st.dataframe(pd.DataFrame(risk_rows), hide_index=True, use_container_width=True)
+    st.write(
+        "These labels map directly from the original predicted class. They are not numeric "
+        "probability thresholds, equal intervals, measured need levels, or action recommendations. "
+        "A missing prediction is Not assessed; an invalid prediction is reported separately, not Low."
+    )
+
+    st.markdown("### Responsible use and human review")
+    st.write(
+        "Review the model version, generation time, class probabilities, feature timing, and any "
+        "available explanation. Consider circumstances the record may omit and use independent "
+        "judgment before contacting a student or planning support. A model explanation describes "
+        "associations in model behavior; it does not establish causes or show that an intervention will help."
+    )
+    st.info(
+        "Advisor review is separate from the model estimate. An Advisor can accept, override with "
+        "a reason, or dismiss with a reason. The original prediction remains unchanged, and a "
+        "human review does not turn the estimate into an observed outcome."
+    )
+    st.caption("Source: project model metadata and `docs/v0.5.0_model_limitations.md`.")
+elif page == "User Management":
+    if st.session_state.user.get("role") != "Administrator":
+        st.error("User management is available to Administrators only.")
+    else:
+        page_heading(
+            "User Management",
+            "Create staff accounts and update supported role or account-status settings.",
+            "ADMINISTRATION",
+        )
+        st.info(
+            "The current API has no user-list or search endpoint. Existing users cannot be displayed "
+            "or selected by name/email here; account updates require a known user ID."
+        )
+        st.caption(
+            "A future listing contract could be GET /admin/users?page=1&page_size=50&search=… "
+            "returning {items: [{id, full_name, email, role, is_active}], page, page_size, total, "
+            "total_pages}. The current PATCH contract only updates role/is_active; editing name or "
+            "email would require those optional request fields and a ManagedUserView response."
+        )
+
+        st.markdown("### Create a user")
+        with st.form("create_managed_user", clear_on_submit=True):
+            name_column, email_column = st.columns(2)
+            with name_column:
+                new_full_name = st.text_input("Full name", max_chars=200)
+            with email_column:
+                new_email = st.text_input("Email address", max_chars=254)
+            new_password = st.text_input("Temporary password", type="password", max_chars=256)
+            new_role = st.selectbox("Role", ["Advisor", "Administrator"])
+            create_submitted = st.form_submit_button("Create user", type="primary")
+
+        if create_submitted:
+            clean_name = new_full_name.strip()
+            clean_email = new_email.strip()
+            email_parts = clean_email.split("@")
+            if not clean_name:
+                st.error("Enter the user's full name.")
+            elif (
+                len(email_parts) != 2
+                or not email_parts[0]
+                or "." not in email_parts[1]
+                or any(character.isspace() for character in clean_email)
+            ):
+                st.error("Enter a valid email address.")
+            elif len(new_password) < 8:
+                st.error("The password must contain at least 8 characters.")
+            else:
+                try:
+                    created = client.create_user(
+                        email=clean_email,
+                        full_name=clean_name,
+                        password=new_password,
+                        role=new_role,
+                    )
+                    st.success("User account created successfully.")
+                    st.dataframe(
+                        pd.DataFrame(
+                            [{
+                                "User ID": created.get("id"),
+                                "Name": created.get("full_name"),
+                                "Email": created.get("email"),
+                                "Role": created.get("role"),
+                                "Status": "Active" if created.get("is_active") else "Inactive",
+                            }]
+                        ),
+                        hide_index=True,
+                        use_container_width=True,
+                    )
+                except APIError as exc:
+                    show_admin_api_error(exc, "create the user account")
+
+        st.markdown("### Update a known user")
+        st.caption(
+            "The existing PATCH endpoint supports role and active status only. It does not support "
+            "editing a user's name, email, or password."
+        )
+        with st.form("update_managed_user", clear_on_submit=True):
+            user_id_value = st.number_input(
+                "User ID", min_value=0, step=1, value=0,
+                help="Enter an existing account ID. The API currently provides no user directory.",
+            )
+            role_choice = st.selectbox(
+                "Role", ["No change", "Advisor", "Administrator"], key="managed_user_role"
+            )
+            status_choice = st.selectbox(
+                "Account status", ["No change", "Active", "Inactive"], key="managed_user_status"
+            )
+            confirm_update = st.checkbox("I confirm this account change.")
+            update_submitted = st.form_submit_button("Save account changes", type="primary")
+
+        if update_submitted:
+            update_role = None if role_choice == "No change" else role_choice
+            update_active = (
+                None if status_choice == "No change" else status_choice == "Active"
+            )
+            if int(user_id_value) < 1:
+                st.error("Enter a valid user ID greater than zero.")
+            elif update_role is None and update_active is None:
+                st.error("Choose a role or account-status change.")
+            elif not confirm_update:
+                st.error("Confirm the account change before saving it.")
+            elif (
+                int(user_id_value) == st.session_state.user.get("id")
+                and update_active is False
+            ):
+                st.error("You cannot deactivate your own Administrator account.")
+            else:
+                try:
+                    updated = client.update_user(
+                        int(user_id_value), role=update_role, is_active=update_active
+                    )
+                    if updated.get("id") == st.session_state.user.get("id"):
+                        st.session_state.user["role"] = updated.get(
+                            "role", st.session_state.user.get("role")
+                        )
+                    st.success("User account updated successfully.")
+                    st.dataframe(
+                        pd.DataFrame(
+                            [{
+                                "User ID": updated.get("id"),
+                                "Name": updated.get("full_name"),
+                                "Email": updated.get("email"),
+                                "Role": updated.get("role"),
+                                "Status": "Active" if updated.get("is_active") else "Inactive",
+                            }]
+                        ),
+                        hide_index=True,
+                        use_container_width=True,
+                    )
+                except APIError as exc:
+                    show_admin_api_error(exc, "update the user account")
+elif page == "Audit Logs":
+    if st.session_state.user.get("role") != "Administrator":
+        st.error("Audit logs are available to Administrators only.")
+    else:
+        page_heading(
+            "Audit Logs",
+            "Review recorded administrative actions and their available details.",
+            "ADMINISTRATION",
+        )
+        st.caption(
+            "The API supports exact action and target-type filters. User and date-range filters "
+            "are not available in the current audit endpoint."
+        )
+        saved_audit_filters = st.session_state.applied_audit_filters
+        with st.form("audit_log_filters"):
+            action_filter = st.text_input(
+                "Action type", value=saved_audit_filters["action"],
+                placeholder="e.g. user_created",
+            )
+            target_filter = st.text_input(
+                "Target type", value=saved_audit_filters["target_type"],
+                placeholder="e.g. user or report",
+            )
+            audit_filters_submitted = st.form_submit_button("Apply filters", type="primary")
+        if audit_filters_submitted:
+            st.session_state.applied_audit_filters = {
+                "action": action_filter.strip(),
+                "target_type": target_filter.strip(),
+            }
+            st.session_state.audit_current_page = 1
+
+        audit_filters = st.session_state.applied_audit_filters
+        try:
+            with st.spinner("Loading audit events…"):
+                audit_page = client.audit_events(
+                    page=st.session_state.audit_current_page,
+                    page_size=50,
+                    action=audit_filters["action"] or None,
+                    target_type=audit_filters["target_type"] or None,
+                )
+            audit_items = audit_page.get("items", [])
+            actual_page = int(audit_page.get("page", 1))
+            total_pages = int(audit_page.get("total_pages", 0))
+            total_events = int(audit_page.get("total", 0))
+            st.session_state.audit_current_page = actual_page
+            st.markdown(f"**{total_events:,} matching audit event{'s' if total_events != 1 else ''}**")
+
+            if not audit_items:
+                st.info("No audit events match these filters.")
+            else:
+                audit_rows = []
+                for event in audit_items:
+                    details = _safe_audit_details(event.get("details", {}))
+                    try:
+                        details_text = json.dumps(details, ensure_ascii=False, sort_keys=True)
+                    except (TypeError, ValueError):
+                        details_text = "Details unavailable"
+                    actor_name = event.get("actor_full_name") or "Name unavailable"
+                    actor_email = event.get("actor_email") or "Email unavailable"
+                    target_type = event.get("target_type") or "Unknown entity"
+                    target_id = event.get("target_id") or "Not available"
+                    audit_rows.append(
+                        {
+                            "User": actor_name,
+                            "Email": actor_email,
+                            "Action": event.get("action") or "Unknown action",
+                            "Entity": f"{target_type} · {target_id}",
+                            "Timestamp": _format_audit_timestamp(event.get("occurred_at")),
+                            "Details": details_text,
+                        }
+                    )
+                st.dataframe(pd.DataFrame(audit_rows), hide_index=True, use_container_width=True)
+
+            previous_col, page_col, next_col = st.columns([1, 2, 1])
+            previous_col.button(
+                "← Previous",
+                disabled=actual_page <= 1,
+                key="audit_previous_page",
+                on_click=change_audit_page,
+                args=(-1,),
+                use_container_width=True,
+            )
+            page_col.markdown(
+                f"<div style='text-align:center;padding:.5rem'>Page {actual_page} of "
+                f"{max(total_pages, 1)}</div>",
+                unsafe_allow_html=True,
+            )
+            next_col.button(
+                "Next →",
+                disabled=actual_page >= total_pages,
+                key="audit_next_page",
+                on_click=change_audit_page,
+                args=(1,),
+                use_container_width=True,
+            )
+        except APIError as exc:
+            show_admin_api_error(exc, "load the audit log")
+        except (TypeError, ValueError) as exc:
+            st.error(f"The audit-log response could not be displayed: {exc}")
+elif page == "Cohort Reports":
+    if st.session_state.user.get("role") != "Administrator":
+        st.error("Cohort reports are available to Administrators only.")
+    else:
+        page_heading(
+            "Cohort Reports",
+            "Review the latest saved model estimates by course and risk level.",
+            "REPORTING",
+        )
+        decision_support_notice()
+        try:
+            with st.spinner("Loading course options…"):
+                course_options = ["All courses", *available_courses(client)]
+            filter_left, filter_right = st.columns(2)
+            with filter_left:
+                course_value = st.selectbox("Course", course_options, key="cohort_course_filter")
+            with filter_right:
+                risk_value = st.selectbox(
+                    "Risk level", ["All risk levels", "High", "Medium", "Low"],
+                    key="cohort_risk_filter",
+                )
+            selected_course = None if course_value == "All courses" else course_value
+            selected_risk = None if risk_value == "All risk levels" else risk_value
+
+            with st.spinner("Loading the filtered cohort report…"):
+                report = client.cohort_report(course=selected_course, risk_level=selected_risk)
+
+            items = report.get("items", [])
+            counts = report.get("counts", {})
+            risk_counts = report.get("risk_level_counts", {})
+            assessment_counts = report.get("assessment_counts", {})
+            total = int(report.get("total", len(items)))
+            cohort_summary_cards(total, risk_counts)
+
+            cohort_population = sum(int(value) for value in assessment_counts.values())
+            assessed = int(assessment_counts.get("Assessed", 0))
+            not_assessed = int(assessment_counts.get("Not assessed", 0))
+            invalid = int(assessment_counts.get("Invalid", 0))
+            assessment_columns = st.columns(4)
+            assessment_columns[0].metric("Course population", f"{cohort_population:,}")
+            assessment_columns[1].metric("Assessed before risk filter", f"{assessed:,}")
+            assessment_columns[2].metric("Not assessed", f"{not_assessed:,}")
+            assessment_columns[3].metric("Invalid latest prediction", f"{invalid:,}")
+            st.caption(
+                "Assessment counts describe the selected course before applying the risk-level filter. "
+                "Report totals and charts reflect both selected filters."
+            )
+
+            probability_values = [
+                float(item["probability"])
+                for item in items
+                if isinstance(item, dict)
+                and isinstance(item.get("probability"), (int, float))
+                and 0 <= float(item["probability"]) <= 1
+            ]
+            if probability_values:
+                average_probability = sum(probability_values) / len(probability_values)
+                probability_column, coverage_column = st.columns(2)
+                probability_column.metric(
+                    "Mean predicted-outcome probability", f"{average_probability:.1%}"
+                )
+                coverage = assessed / cohort_population if cohort_population else 0.0
+                coverage_column.metric("Assessment coverage", f"{coverage:.1%}")
+                st.caption(
+                    "Average probability assigned to each student's selected predicted outcome; "
+                    "this is a confidence summary, not measured accuracy."
+                )
+            else:
+                st.info("No valid prediction probabilities are available for this filtered report.")
+                coverage = assessed / cohort_population if cohort_population else 0.0
+                st.metric("Assessment coverage", f"{coverage:.1%}")
+            st.caption(
+                "The cohort report does not include verified actual outcomes matched to these "
+                "predictions, so cohort accuracy, precision, and recall cannot be calculated here."
+            )
+
+            chart_left, chart_right = st.columns(2)
+            with chart_left:
+                outcome_chart(counts)
+            with chart_right:
+                risk_level_chart(risk_counts)
+
+            st.markdown("### Cohort summary")
+            summary_rows = [
+                {"Measure": "Students in report", "Count": total},
+                {"Measure": "High risk", "Count": int(risk_counts.get("High", 0))},
+                {"Measure": "Medium risk", "Count": int(risk_counts.get("Medium", 0))},
+                {"Measure": "Low risk", "Count": int(risk_counts.get("Low", 0))},
+                {"Measure": "Predicted Dropout", "Count": int(counts.get("Dropout", 0))},
+                {"Measure": "Predicted Enrolled", "Count": int(counts.get("Enrolled", 0))},
+                {"Measure": "Predicted Graduate", "Count": int(counts.get("Graduate", 0))},
+            ]
+            st.dataframe(pd.DataFrame(summary_rows), hide_index=True, use_container_width=True)
+
+            st.markdown("### Students in this report")
+            if not items:
+                st.info("No students match these filters. Choose another course or risk level.")
+            else:
+                report_table = pd.DataFrame(items).rename(
+                    columns={
+                        "student_id": "Student ID",
+                        "synthetic_name": "Student",
+                        "course": "Course",
+                        "predicted_outcome": "Predicted outcome",
+                        "risk_level": "Risk level",
+                        "probability": "Predicted-outcome probability",
+                        "model_version_id": "Model version",
+                        "generated_at": "Generated at",
+                    }
+                )
+                st.dataframe(report_table, hide_index=True, use_container_width=True)
+
+            st.markdown("### Export this cohort")
+            filter_signature = (
+                st.session_state.user.get("id"), selected_course, selected_risk
+            )
+            if st.session_state.get("cohort_export_filters") != filter_signature:
+                st.session_state.pop("cohort_export_csv", None)
+                st.session_state.pop("cohort_export_filters", None)
+            course_label = selected_course or "All courses"
+            risk_label = selected_risk or "All risk levels"
+            st.caption(f"Export filters: {course_label} · {risk_label}")
+            st.caption(
+                "The CSV uses the existing report fields, including prediction date/time as "
+                "generated_at. Follow-up status is not included in the cohort export API response."
+            )
+            if not items:
+                st.info("There are no matching students to export.")
+            else:
+                if st.button("Prepare filtered CSV", key="prepare_cohort_csv", type="primary"):
+                    try:
+                        with st.spinner("Preparing the filtered CSV…"):
+                            csv_data = client.export_cohort_report(
+                                course=selected_course,
+                                risk_level=selected_risk,
+                            )
+                        if not csv_data:
+                            st.error("The API returned an empty CSV response.")
+                        else:
+                            st.session_state.cohort_export_csv = csv_data
+                            st.session_state.cohort_export_filters = filter_signature
+                    except APIError as exc:
+                        show_api_error(exc, "prepare the filtered cohort CSV")
+
+                csv_data = st.session_state.get("cohort_export_csv")
+                if (
+                    isinstance(csv_data, str)
+                    and st.session_state.get("cohort_export_filters") == filter_signature
+                ):
+                    st.download_button(
+                        "Download CSV",
+                        data=csv_data,
+                        file_name="cohort-report.csv",
+                        mime="text/csv",
+                        key="download_cohort_csv",
+                    )
+        except APIError as exc:
+            show_api_error(exc, "load cohort courses or the report")
+        except (TypeError, ValueError) as exc:
+            st.error(f"The cohort report response could not be displayed: {exc}")
 elif page == "Student List":
     page_heading(
         "Student List",
