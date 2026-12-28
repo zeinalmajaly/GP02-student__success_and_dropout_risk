@@ -3,18 +3,30 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import csv
 import hashlib
+from io import StringIO
 import json
 from pathlib import Path
 import re
 import sqlite3
-from typing import Annotated, Any, Callable
+from typing import Annotated, Any, Callable, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.responses import Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from src.auth.security import hash_password, hash_session_token, new_session_token, verify_password
+from src.db.administration import (
+    RISK_LEVEL_BY_OUTCOME,
+    create_audit_event,
+    create_managed_user,
+    get_audit_events,
+    get_cohort_report,
+    get_managed_user,
+    update_managed_user,
+)
 from src.db.database import database_connection, initialize_database
 from src.db.predictions import (
     create_prediction,
@@ -41,7 +53,7 @@ from src.ml.preprocessing import FEATURE_COLUMNS, OUTCOME_ORDER
 
 SESSION_HOURS = 8
 bearer_scheme = HTTPBearer(auto_error=False)
-app = FastAPI(title="AI Student Success Support API", version="0.1.0")
+app = FastAPI(title="AI Student Success Support API", version="0.5.0")
 
 
 class LoginRequest(BaseModel):
@@ -214,6 +226,66 @@ class GlobalFeatureImportanceResponse(BaseModel):
     evaluation_dataset: dict[str, Any]
     generated_at: str
     features: list[GlobalImportanceFeature]
+
+
+class CreateUserRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    full_name: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=8, max_length=256)
+    role: Literal["Advisor", "Administrator"]
+
+
+class UpdateUserRequest(BaseModel):
+    role: Literal["Advisor", "Administrator"] | None = None
+    is_active: bool | None = None
+
+
+class ManagedUserView(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    role: str
+    is_active: bool
+
+
+class AuditEventItem(BaseModel):
+    event_id: str
+    actor_user_id: int
+    actor_email: str
+    actor_full_name: str
+    action: str
+    target_type: str
+    target_id: str
+    occurred_at: str
+    details: dict[str, Any]
+
+
+class AuditEventPage(BaseModel):
+    items: list[AuditEventItem]
+    page: int
+    page_size: int
+    total: int
+    total_pages: int
+
+
+class CohortReportItem(BaseModel):
+    student_id: str
+    synthetic_name: str
+    course: str | None
+    predicted_outcome: str
+    risk_level: str
+    probability: float
+    model_version_id: str
+    generated_at: str
+
+
+class CohortReportResponse(BaseModel):
+    course: str | None
+    risk_level: str | None
+    items: list[CohortReportItem]
+    counts: dict[str, int]
+    risk_level_counts: dict[str, int]
+    total: int
 
 
 def _user_view(row: sqlite3.Row) -> UserView:
@@ -749,6 +821,220 @@ def accept_prediction(
         raise HTTPException(status_code=422, detail=str(error)) from None
     connection.commit()
     return PredictionDecision(**result)
+
+
+@app.post("/admin/users", response_model=ManagedUserView, status_code=201)
+def create_user(
+    request: CreateUserRequest,
+    user: Annotated[dict[str, Any], Depends(require_roles("Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> ManagedUserView:
+    """Create one staff account and append an auditable account-change event."""
+    email = request.email.strip().casefold()
+    full_name = request.full_name.strip()
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
+    if not full_name:
+        raise HTTPException(status_code=422, detail="Full name cannot be blank.")
+
+    try:
+        user_id = create_managed_user(
+            connection,
+            email=email,
+            full_name=full_name,
+            password_hash=hash_password(request.password),
+            role=request.role,
+        )
+        create_audit_event(
+            connection,
+            actor_user_id=user["id"],
+            action="user_created",
+            target_type="user",
+            target_id=str(user_id),
+            details={"email": email, "full_name": full_name, "role": request.role},
+        )
+        connection.commit()
+    except sqlite3.IntegrityError as error:
+        connection.rollback()
+        raise HTTPException(status_code=409, detail="A user with this email already exists.") from error
+
+    row = get_managed_user(connection, user_id)
+    if row is None:
+        raise HTTPException(status_code=500, detail="The created user could not be read.")
+    return ManagedUserView(**dict(row))
+
+
+@app.patch("/admin/users/{user_id}", response_model=ManagedUserView)
+def update_user(
+    user_id: int,
+    request: UpdateUserRequest,
+    user: Annotated[dict[str, Any], Depends(require_roles("Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> ManagedUserView:
+    """Assign a role or activate/deactivate one staff account."""
+    if request.role is None and request.is_active is None:
+        raise HTTPException(status_code=422, detail="Provide a role or activation change.")
+
+    current = get_managed_user(connection, user_id)
+    if current is None:
+        raise HTTPException(status_code=404, detail="User was not found.")
+    if user_id == user["id"] and request.is_active is False:
+        raise HTTPException(status_code=409, detail="An administrator cannot deactivate their own account.")
+
+    try:
+        updated = update_managed_user(
+            connection,
+            user_id=user_id,
+            role=request.role,
+            is_active=request.is_active,
+        )
+        if updated is None:
+            connection.rollback()
+            raise HTTPException(status_code=404, detail="User was not found.")
+        if request.role is not None and request.role != current["role"]:
+            create_audit_event(
+                connection,
+                actor_user_id=user["id"],
+                action="user_role_changed",
+                target_type="user",
+                target_id=str(user_id),
+                details={"old_role": current["role"], "new_role": request.role},
+            )
+        if request.is_active is not None and request.is_active != bool(current["is_active"]):
+            create_audit_event(
+                connection,
+                actor_user_id=user["id"],
+                action="user_deactivated" if not request.is_active else "user_activated",
+                target_type="user",
+                target_id=str(user_id),
+                details={
+                    "old_is_active": bool(current["is_active"]),
+                    "new_is_active": request.is_active,
+                },
+            )
+        connection.commit()
+    except sqlite3.IntegrityError as error:
+        connection.rollback()
+        raise HTTPException(status_code=422, detail="The requested account change is invalid.") from error
+
+    return ManagedUserView(**dict(updated))
+
+
+@app.get("/admin/audit-events", response_model=AuditEventPage)
+def audit_events(
+    user: Annotated[dict[str, Any], Depends(require_roles("Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+    page: int = 1,
+    page_size: int = 50,
+    action: str | None = None,
+    target_type: str | None = None,
+) -> AuditEventPage:
+    """Return the append-only audit log to Administrators."""
+    if page < 1 or page_size < 1 or page_size > 100:
+        raise HTTPException(status_code=422, detail="Page must be positive and page_size must be between 1 and 100.")
+    try:
+        items, total = get_audit_events(
+            connection,
+            page=page,
+            page_size=page_size,
+            action=action.strip() if action and action.strip() else None,
+            target_type=target_type.strip() if target_type and target_type.strip() else None,
+        )
+    except sqlite3.DatabaseError as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
+    return AuditEventPage(
+        items=[AuditEventItem(**item) for item in items],
+        page=page,
+        page_size=page_size,
+        total=total,
+        total_pages=(total + page_size - 1) // page_size,
+    )
+
+
+def _cohort_report(
+    connection: sqlite3.Connection,
+    course: str | None,
+    risk_level: str | None,
+) -> CohortReportResponse:
+    """Validate and build one cohort report response."""
+    normalized_course = course.strip() if course and course.strip() else None
+    normalized_risk = risk_level.strip() if risk_level and risk_level.strip() else None
+    if normalized_risk is not None and normalized_risk not in RISK_LEVEL_BY_OUTCOME.values():
+        raise HTTPException(status_code=422, detail="Risk level must be High, Medium, or Low.")
+
+    items = get_cohort_report(
+        connection,
+        course=normalized_course,
+        risk_level=normalized_risk,
+    )
+    counts = {"Dropout": 0, "Enrolled": 0, "Graduate": 0}
+    risk_level_counts = {"High": 0, "Medium": 0, "Low": 0}
+    for item in items:
+        counts[item["predicted_outcome"]] += 1
+        risk_level_counts[item["risk_level"]] += 1
+    return CohortReportResponse(
+        course=normalized_course,
+        risk_level=normalized_risk,
+        items=[CohortReportItem(**item) for item in items],
+        counts=counts,
+        risk_level_counts=risk_level_counts,
+        total=len(items),
+    )
+
+
+@app.get("/reports/cohort", response_model=CohortReportResponse)
+def cohort_report(
+    user: Annotated[dict[str, Any], Depends(require_roles("Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+    course: str | None = None,
+    risk_level: str | None = None,
+) -> CohortReportResponse:
+    """Return latest-prediction cohort counts and rows for an Administrator."""
+    return _cohort_report(connection, course, risk_level)
+
+
+@app.get("/reports/cohort/export")
+def export_cohort_report(
+    user: Annotated[dict[str, Any], Depends(require_roles("Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+    course: str | None = None,
+    risk_level: str | None = None,
+) -> Response:
+    """Export permitted cohort rows as CSV and append an audit event."""
+    report = _cohort_report(connection, course, risk_level)
+    buffer = StringIO(newline="")
+    fieldnames = [
+        "student_id",
+        "synthetic_name",
+        "course",
+        "predicted_outcome",
+        "risk_level",
+        "probability",
+        "model_version_id",
+        "generated_at",
+    ]
+    writer = csv.DictWriter(buffer, fieldnames=fieldnames, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(item.model_dump() for item in report.items)
+
+    create_audit_event(
+        connection,
+        actor_user_id=user["id"],
+        action="cohort_report_exported",
+        target_type="report",
+        target_id="cohort",
+        details={
+            "course": report.course,
+            "risk_level": report.risk_level,
+            "row_count": report.total,
+        },
+    )
+    connection.commit()
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="cohort-report.csv"'},
+    )
 
 
 @app.get("/auth/advisor-only")
