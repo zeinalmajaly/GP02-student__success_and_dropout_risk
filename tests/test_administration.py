@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterator
+from math import inf, nextafter
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,7 +14,7 @@ from src.auth.security import hash_password
 from src.db.administration import summarize_cohort
 from src.db.database import get_connection
 from src.db.predictions import create_prediction, register_model_version
-from src.db.workflow import record_prediction_review
+from src.db.workflow import create_follow_up, record_prediction_review, update_follow_up
 from src.ml.risk import determine_risk_level
 
 
@@ -164,6 +166,96 @@ def test_risk_uses_original_label_and_validates_complete_vector():
     for probabilities in [None, {"Graduate": 1}, {"Graduate": 1, "Enrolled": 0, "Dropout": .002}]:
         with pytest.raises(ValueError):
             determine_risk_level("Graduate", probabilities)
+
+
+@pytest.mark.parametrize("label,level", [("Dropout", "High"), ("Enrolled", "Medium"), ("Graduate", "Low")])
+def test_risk_endpoints_and_invalid_values_by_label(label, level):
+    vector = {"Graduate": 0, "Enrolled": 0, "Dropout": 0}
+    vector[label] = 1
+    assert determine_risk_level(label, vector) == level
+    for bad in (nextafter(0, -inf), nextafter(1, inf), -inf, inf, float("nan"), "1", True, None):
+        with pytest.raises(ValueError):
+            determine_risk_level(label, {**vector, label: bad})
+    del vector[label]
+    with pytest.raises(ValueError):
+        determine_risk_level(label, vector)
+
+
+@pytest.mark.parametrize("total", [nextafter(0.999, 0), nextafter(1.001, inf)])
+def test_probability_sum_just_outside_tolerance(total):
+    with pytest.raises(ValueError):
+        determine_risk_level("Dropout", {"Graduate": 0.5, "Enrolled": 0, "Dropout": total - 0.5})
+
+
+def test_individual_and_aggregate_risk_match_with_out_of_order_history(administration_client):
+    with get_connection() as connection:
+        # An older record inserted last must never displace the current estimate.
+        connection.execute(
+            """INSERT INTO predictions (prediction_id, student_id, requested_by_user_id,
+                   model_version_id, predicted_outcome, prob_dropout, prob_enrolled,
+                   prob_graduate, generated_at)
+               VALUES ('early', 'STU001', 1, 'report-test-model', 'Graduate',
+                       0.13, 0.22, 0.65, '2000-01-01T00:00:00.000Z')"""
+        )
+        create_prediction(
+            connection, student_id="STU003", requested_by_user_id=1,
+            model_version_id="report-test-model", predicted_outcome="Dropout",
+            probabilities={"Graduate": 0.15, "Enrolled": 0.25, "Dropout": 0.60},
+        )
+        summary = summarize_cohort(connection)
+        items = {item["student_id"]: item for item in summary.items}
+        assert len(items) == len(summary.items) == 3
+        assert items["STU001"]["probability"] == 0.8
+        assert items["STU003"]["probability"] == 0.60
+        assert items["STU002"]["probability"] == 0.8
+        expected = Counter()
+        for student, item in items.items():
+            latest = connection.execute(
+                """SELECT * FROM predictions WHERE student_id = ?
+                   ORDER BY generated_at DESC, rowid DESC LIMIT 1""", (student,)
+            ).fetchone()
+            vector = {"Enrolled": latest["prob_enrolled"], "Graduate": latest["prob_graduate"],
+                      "Dropout": latest["prob_dropout"]}
+            level = determine_risk_level(latest["predicted_outcome"], vector)
+            assert item["risk_level"] == level
+            assert item["probability"] == vector[latest["predicted_outcome"]]
+            expected[level] += 1
+        assert summary.risk_level_counts == {"High": 2, "Medium": 0, "Low": 1}
+        assert all(expected[level] == count for level, count in summary.risk_level_counts.items())
+        assert summarize_cohort(connection, risk_level="Medium").items == []
+
+
+def test_review_follow_up_and_reports_preserve_every_prediction(administration_client):
+    headers = _headers(administration_client, "admin@example.test", "admin-pass")
+
+    def snapshot(connection):
+        return connection.execute("SELECT * FROM predictions ORDER BY student_id, rowid").fetchall()
+
+    with get_connection() as connection:
+        original = snapshot(connection)
+        before = summarize_cohort(connection)
+        for row, action in zip(original, ("Overridden", "Dismissed")):
+            record_prediction_review(
+                connection, prediction_id=row["prediction_id"], actor_user_id=1,
+                action=action, human_reviewed_outcome="Graduate" if action == "Overridden" else None,
+                reason="Synthetic review",
+            )
+            assert snapshot(connection) == original
+            action_id = create_follow_up(
+                connection, student_id=row["student_id"], prediction_id=row["prediction_id"],
+                created_by_user_id=1, assignee_user_id=1, action_type="Meeting",
+                note="Synthetic follow-up", due_date="2027-01-01",
+            )
+            assert snapshot(connection) == original
+            update_follow_up(connection, action_id=action_id, changed_by_user_id=1,
+                             note="Scheduled", status="In progress")
+            assert snapshot(connection) == original
+    for path in ("/reports/cohort", "/reports/cohort/export"):
+        response = administration_client.get(path, headers=headers)
+        assert response.status_code == 200
+        with get_connection() as connection:
+            assert snapshot(connection) == original
+            assert summarize_cohort(connection) == before
 
 
 def test_corrupt_latest_vector_does_not_restore_old_group(administration_client):

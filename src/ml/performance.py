@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from math import isclose
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,16 @@ def _score(value: Any) -> float | None:
         return None
     if type(value) not in (float, int) or not 0 <= value <= 1:
         raise PerformanceUnavailable("Invalid evaluation score.")
+    return value
+
+
+def _verified_score(primary: Any, alternate: Any, expected: float | None = None) -> float | None:
+    """Check redundant evidence without filling missing scores from matrix arithmetic."""
+    value = _score(primary) if primary is not None else _score(alternate)
+    if value is not None:
+        for reference in (_score(alternate), expected):
+            if reference is not None and not isclose(value, reference, abs_tol=1e-12):
+                raise PerformanceUnavailable("Score disagrees with its evaluation partition.")
     return value
 
 
@@ -37,22 +48,40 @@ def _metrics(result: dict, saved: dict, labels: list[str], samples: int) -> dict
         raise PerformanceUnavailable("Inconsistent evaluation partition or matrix.")
     classification = result.get("classification_report", {})
     per_class = {}
-    for label in labels:
+    for index, label in enumerate(labels):
         scores = result["per_class"][label]
         if scores["recall"] != saved["per_class_recall"][label]:
             raise PerformanceUnavailable("Recall disagrees with published metadata.")
         detail = classification.get(label, {})
+        actual = sum(matrix[index])
+        predicted = sum(row[index] for row in matrix)
+        correct = matrix[index][index]
+        for support in (scores.get("support"), detail.get("support")):
+            if support is not None and support != actual:
+                raise PerformanceUnavailable("Class support disagrees with confusion matrix.")
         per_class[label] = {
-            "precision": _score(scores.get("precision", detail.get("precision"))),
-            "recall": _score(scores["recall"]),
-            "f1_score": _score(scores.get("f1_score", detail.get("f1-score"))),
+            "precision": _verified_score(
+                scores.get("precision"), detail.get("precision"), correct / predicted if predicted else None
+            ),
+            "recall": _verified_score(
+                scores["recall"], detail.get("recall"), correct / actual if actual else None
+            ),
+            "f1_score": _verified_score(
+                scores.get("f1_score"), detail.get("f1-score"),
+                2 * correct / (actual + predicted) if actual + predicted else None,
+            ),
             "support": scores.get("support", detail.get("support")),
         }
     return {
         "samples": samples,
-        "accuracy": _score(result.get("accuracy", classification.get("accuracy"))),
-        "macro_f1": _score(result["macro_f1"]),
-        "weighted_f1": _score(result.get("weighted_f1")),
+        "accuracy": _verified_score(
+            result.get("accuracy"), classification.get("accuracy"),
+            sum(row[i] for i, row in enumerate(matrix)) / samples if samples else None,
+        ),
+        "macro_f1": _verified_score(result["macro_f1"], classification.get("macro avg", {}).get("f1-score")),
+        "weighted_f1": _verified_score(
+            result.get("weighted_f1"), classification.get("weighted avg", {}).get("f1-score")
+        ),
         "per_class": per_class,
         "confusion_matrix": {
             "actual_rows": labels, "predicted_columns": labels, "values": matrix,

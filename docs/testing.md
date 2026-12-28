@@ -1,5 +1,27 @@
 # Verification status
 
+## v0.5.0 ML reporting
+
+**Full suite on 2026-12-28 — 177 passed, 0 failed, 4 warnings in 101.44 seconds.** This includes the 38 focused tests. The warnings concern FastAPI startup events and the deprecated HTTP 422 constant.
+
+Run locally on main with Python 3.13.0. Tests use synthetic students in temporary SQLite databases and copies of the evaluation files for malformed-input cases. The published model is read only.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_administration.py tests/test_performance.py --tb=short --disable-warnings
+.\.venv\Scripts\python.exe -m pytest -q --tb=short
+```
+
+The first focused run had 35 passes and 3 failures. The loader accepted a validation accuracy copied into the test partition, incorrect Dropout support and incorrect Dropout precision. `src/ml/performance.py::_metrics` now checks the saved scores against the classification report and matrix for that same partition. Matrix arithmetic only checks consistency. Missing scores stay null when neither saved representation supplies a value. The focused rerun passed all 38 cases with 2 warnings in 11.45 seconds.
+
+| Design and requirements | Automated evidence | Result |
+|---|---|---|
+| R1 · FR-09, FR-14, FR-15, NFR-04 | [Administration tests](../tests/test_administration.py) · `test_risk_endpoints_and_invalid_values_by_label`, `test_vector_sum_tolerance_is_inclusive`, `test_probability_sum_just_outside_tolerance`, `test_risk_uses_original_label_and_validates_complete_vector` | Passed for all groups, ties, missing records, invalid inputs, 0 and 1, inclusive vector sums 0.999 and 1.001 and adjacent out-of-range floats. |
+| R2 · FR-18, FR-19, FR-22, FR-23, NFR-05, NFR-10 | [Administration tests](../tests/test_administration.py) · `test_review_follow_up_and_reports_preserve_every_prediction`, `test_latest_model_risk_ignores_reviews_and_excludes_unassessed` | Passed. Full prediction rows were identical after overrides, dismissals, linked follow-up creation and updates, report reads and CSV exports. |
+| R3 · FR-09, FR-27, FR-28, NFR-06 | [Administration tests](../tests/test_administration.py) · `test_individual_and_aggregate_risk_match_with_out_of_order_history`, `test_corrupt_latest_vector_does_not_restore_old_group` | Passed for label-based Dropout probability, latest timestamps, one row per student, no fallback to an older group, individual versus aggregate counts and empty filters. |
+| R4 · FR-11, FR-12, FR-16, FR-30, NFR-12 | [Performance tests](../tests/test_performance.py) · `test_saved_summary_keeps_validation_and_test_separate`, `test_summary_labels_dimensions_and_split_identity`, `test_reject_inconsistent_partition_metrics`, `test_unavailable_optional_scores_never_use_validation` | Passed for versioned evidence, labeled 3×3 matrices, both validation candidates, held-out Random Forest results, unavailable values and rejection of inconsistent evidence. |
+
+The [current risk rule](v0.5.0_ml_reporting_design.md#1-risk-policy-and-approval) maps Dropout to High, Enrolled to Medium and Graduate to Low. There are no approved numeric risk thresholds to exercise. The tested probability bounds and sum tolerance validate inputs only. These backend tests do not establish dashboard presentation or manual demo acceptance.
+
 ## Automated tests
 
 Install the development and test dependencies in the project virtual environment:
@@ -14,7 +36,7 @@ Run the tracked test suite (the local `models/` directory may be unavailable in 
 .\.venv\Scripts\python.exe -m pytest tests -q
 ```
 
-**Latest full-suite run:** 102 passed on 2026-12-28. The v0.4.0 clean-worktree suite includes the migration and concurrency coverage added by Member 4. Four dependency/framework deprecation warnings were reported and no tests failed.
+**Earlier v0.4.0 full-suite run** — 102 passed on 2026-12-28. The clean-worktree suite includes the migration and concurrency coverage added by Member 4. Four dependency/framework deprecation warnings were reported and no tests failed.
 
 **Focused explainability run:** 8 passed on 2026-12-25 (`tests/test_explainability.py`). Synthetic fixtures cover individual and global contribution behavior, exact tree-path additivity with `5e-5` absolute tolerance, multiclass outputs, schema mapping, model consistency, errors and deterministic repetition. The real published model and matching background are also exercised by the predictor/API integration tests.
 
