@@ -120,6 +120,12 @@ JSON, CSV and a horizontal-bar SVG chart are written under `models/<model_versio
 
 Global feature importance is a cohort-level summary of how this fitted model uses inputs under the selected tree-path-dependent SHAP assumptions. It does not explain a particular student, indicate whether a feature raises or lowers an individual class probability, establish causation, or measure fairness. Correlated features may divide or mask importance; equal-class averages can differ from class-specific rankings; historical UCI data and class imbalance limit transfer. Excluded sensitive attributes can still have correlated proxies, and global scores can hide subgroup error differences.
 
+## 9.3 Risk grouping and performance reporting (v0.5.0 design)
+
+The [ML reporting design](v0.5.0_ml_reporting_design.md) covers FR-09, FR-27, FR-28 and FR-30. The existing report maps the latest original Dropout prediction to High, Enrolled to Medium and Graduate to Low. Its probability belongs to the selected class. Reviews never change that classification. No approved numeric cutoffs were found. The optional Dropout-probability policy requires team approval before implementation.
+
+For model information, use the matching registered version's held-out macro-F1, per-class recalls and confusion matrix. Keep the limitations and human-review notice visible. See design §§4–6 for the schema and verification cases.
+
 ## 10. Limitations
 
 The dataset is historical and comes from a particular higher-education setting. Its outcome prevalence, policies, programs, and feature meanings may not transfer to another cohort or institution. The target and available fields constrain the prediction landmark; removing second-semester fields may reduce apparent performance while making the timing more defensible. Sensitive-feature exclusion does not prevent proxy discrimination. Class imbalance can make aggregate scores hide poor recall for a smaller class. No model score establishes causation, a student's future, or whether a particular intervention will help. The prototype has no prospective validation, deployment monitoring, or authority to make decisions.

@@ -90,6 +90,10 @@ The Data/ML Engineer uses the public UCI dataset to prepare features and train/e
 - Saving a follow-up action writes the action and a corresponding audit event. The system records what the Advisor chose to do; it does not automatically initiate that action.
 - Administrators request reports and audit information through the dashboard and API. Export/report data is limited to the synthetic/demo project data.
 
+#### 5.2.1 ML reporting and model information (v0.5.0 design)
+
+The [reporting contract](v0.5.0_ml_reporting_design.md) separates aggregate dashboard analytics for both roles from Administrator-only cohort rows and CSV. FastAPI enforces authorization. SQLite supplies the latest original prediction per student independently of advisor reviews. Reporting does not invoke inference or trigger follow-ups. The model information view reads the requested version's published evaluation and limitations through the API. Preserve the existing interface colors in future dashboard work.
+
 ### 5.3 Publishing a model
 
 1. The Data/ML Engineer obtains the UCI dataset for model development.
