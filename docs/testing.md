@@ -2,6 +2,10 @@
 
 ## v1.0.0 Member 2 release verification
 
+The [report chapter](report.md) summarizes the release evidence for `student-outcome-v0.2.0`. The results below apply to application v1.0.0. Earlier increment counts describe their original test runs, not additional release tests.
+
+**Evidence boundaries.** The automated suite includes synthetic fixtures, real inference and comparisons against prior reproduction outputs. The [manual browser record](v0.4.0_integration_test_report.md#manual-browser-verification) covers the earlier Advisor review workflow. The [version-selection checks](#model-version-consistency) used Streamlit AppTest. Final browser sign-off, accessibility, three-click navigation and demonstration on a separate clean operating system remain pending. See the [traceability matrix](traceability_matrix.md) for the distinction between implementation and verification.
+
 Run on 2026-12-29 on `main` based on `c6f234e` with the predictor fix and regression tests in this working tree. The benchmark ran separately from pytest and coverage collection.
 
 **Final full suite (NFR-16)** — 232 collected, 232 passed, 0 failed, 0 errors, 0 skipped, 8 warnings in 265.42 seconds. Both optional reproduction comparisons ran. Statement coverage was 63% across `src/` (2,476 of 3,902 statements) and 77.1% in `src/ml/` (995 of 1,290). The eight warnings were one Starlette TestClient HTTPX deprecation, two FastAPI startup-event deprecations, two HTTP 422 constant deprecations and three scikit-learn Logistic Regression `C` future warnings from synthetic training. No SQLite resource warnings remained. The approved training parameters were unchanged.

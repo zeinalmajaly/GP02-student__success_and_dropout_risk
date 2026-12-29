@@ -2,6 +2,8 @@
 
 ## ML release setup
 
+**Application v1.0.0 uses model `student-outcome-v0.2.0`.** Read the [Member 2 report chapter](docs/report.md) or [four-page PDF contribution](docs/member2_ml_v1.0.0.pdf), [model limitations](docs/v0.5.0_model_limitations.md) and [final ML test evidence](docs/testing.md#v100-member-2-release-verification). The 664-row held-out evaluation is separate from dashboard cohort counts. The demonstration can include training records.
+
 Use a fresh Windows x64 PowerShell environment from the repository root. The [tested constraints](constraints-win-py313.txt) record the runtime and test packages resolved for CPython 3.13.0. The development requirements include the runtime requirements.
 
 ```powershell

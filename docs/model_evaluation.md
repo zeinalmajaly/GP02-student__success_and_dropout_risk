@@ -1,4 +1,6 @@
-# v0.2.0 Model Evaluation
+# Model evaluation for application v1.0.0
+
+The retained model is `student-outcome-v0.2.0`. The original evaluation and two [reproduction runs](#verified-reproduction-on-2026-12-29) concern the same fitted methodology and held-out records. The [ML report chapter](report.md) summarizes these findings for the team report.
 
 ## Run details
 
@@ -99,6 +101,8 @@ Candidate parameters:
 The validation training and prediction times are measurements from this execution environment, not service latency guarantees. The test prediction timing measures only `predict()` on this run. The installed scikit-learn version emitted a deprecation warning for the existing explicit Logistic Regression `C=1.0` parameter; metrics were produced successfully.
 
 ## Limitations and potential sources of bias
+
+**Which records support these scores?** The evaluation uses 664 held-out records. The 664 validation records are a different partition and were included in the 3,760-row final fit. The demonstration can load all 4,424 records, so some displayed predictions concern records used during development. Dashboard outcome and risk distributions do not establish independent performance. Neither the repeated runs nor SHAP checks add a new test cohort. Performance on future cohorts and at other institutions remains unverified.
 
 The test set contains only 119 Enrolled cases, and recall for that class was 0.3782. Class imbalance and classification errors make a single aggregate score insufficient. The source records are historical and drawn from a specific higher-education context; program, policy and cohort shifts may change performance. Sensitive attributes are excluded from prediction, but correlated features can act as proxies. This evaluation does not provide a fairness audit by subgroup, prospective validation, probability calibration, or causal evidence about student outcomes or interventions.
 

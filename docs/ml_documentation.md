@@ -1,14 +1,14 @@
-# Machine Learning and Data Design
+# Machine learning and data design for v1.0.0
 
 ## 1. Purpose and current status
 
-This document records the implemented v0.2.0 training and serving path for a three-class academic outcome classifier and the v0.3.0 individual explanation integration. The UCI fetch/validation path, reusable preprocessing/splitting component, training and evaluation commands, immutable artifacts, SQLite registry publishing, runtime prediction adapter and SHAP explanation code are implemented. The API loads a registered artifact, verifies its metadata and checksum, and serves versioned estimates with explanation factors when the SHAP background companion is available. The v0.3.0 method comparison and design contract, including schemas, background data, global aggregation, tolerance, acceptance criteria and tests, are in [the explainability method comparison](explainability_method_comparison.md). See [the evaluation report](model_evaluation.md), [the architecture](architecture.md), and [the increment plan](incremental_development_plan.md).
+Application `v1.0.0` retains the Random Forest `student-outcome-v0.2.0`. See the [report chapter](report.md), [architecture](architecture.md), [evaluation](model_evaluation.md), [SHAP design](explainability_design.md) and [final verification](testing.md#v100-member-2-release-verification). The model ID follows the fitted artifact across application releases.
 
 The estimate is decision-support information for human review. The system must not make or trigger decisions about a student, interventions, or student notifications.
 
 ## 2. Dataset source and license
 
-Use the UCI Machine Learning Repository's [Predict Students' Dropout and Academic Success dataset (ID 697)](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success), provided under the Creative Commons Attribution 4.0 International (CC BY 4.0) license. Cite Valentim Realinho, MÃ³nica Vieira Martins, Jorge Machado, and LuÃ­s Baptista (2021), *Predict Students' Dropout and Academic Success*, UCI Machine Learning Repository, DOI [10.24432/C5MC89](https://doi.org/10.24432/C5MC89). The dataset has 4,424 records, 36 source features, and the `Target` label. Fetch training data in memory through `src/ml/data_source.py`; do not commit the raw dataset or use the demo SQLite database as the training source.
+Use the UCI Machine Learning Repository's [Predict Students' Dropout and Academic Success dataset (ID 697)](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success), provided under the Creative Commons Attribution 4.0 International (CC BY 4.0) license. Cite Valentim Realinho, Mónica Vieira Martins, Jorge Machado, and Luís Baptista (2021), *Predict Students' Dropout and Academic Success*, UCI Machine Learning Repository, DOI [10.24432/C5MC89](https://doi.org/10.24432/C5MC89). The dataset has 4,424 records, 36 source features, and the `Target` label. Training and reproduction read the fingerprinted local `data/raw/data.csv`. The optional in-memory fetch in `src/ml/data_source.py` supports inspection. The demo database is never the training source.
 
 ## 3. Target, prediction timing, and feature selection
 
@@ -16,11 +16,11 @@ The target is UCI's final `Target` field, with exactly three classes: `Dropout`,
 
 **Prediction landmark:** end of the first semester, to estimate eventual academic outcome using information plausibly available by that point. Include enrollment-time information and first-semester curricular-unit counts and grades. Exclude every second-semester feature because it is not available at the landmark. Exclude `Target`, generated identity fields, and all application-only fields (`student_id`, `synthetic_name`, `outcome`, and `features_json` as a container) from the model matrix. The service must construct its input from a named feature allowlist; it must never pass a stored outcome to the estimator.
 
-This landmark is a design assumption that must be confirmed against the team's intended use before training. UCI's target is a final outcome and its rows contain later academic information. Feature availability and label timing must be reviewed before interpreting scores. If the group selects another landmark, update the feature allowlist, documentation, and diagrams together.
+The retained model uses this landmark. Historical records cannot establish when every input was recorded. Confirm availability at the prediction date before interpreting a result.
 
 ## 4. Sensitive attributes and responsible use
 
-The source includes sensitive or potentially sensitive attributes, including gender, nationality, marital status, and age at enrollment. For the initial predictive model, exclude these four fields from the feature allowlist. Keep them only in the source dataset and demo profile where needed for the existing dataset demonstration; do not send them to the predictor or include them in explanations.
+The model excludes gender, nationality (`Nacionality` in the CSV), marital status and age at enrollment. A demonstration profile may still contain these fields. `validate_feature_frame()` discards them before inference and explanation. The [ordered schema](../src/ml/preprocessing.py) contains 12 numeric, seven categorical and seven binary inputs.
 
 If the team conducts a separate fairness review, use these fields only to form documented subgroup evaluations, report sample sizes and limitations, and keep the analysis offline. Do not use subgroup scores to make individual decisions. This design does not establish that the remaining features are free from proxy effects. The model must not automate a student's status, support eligibility, intervention, or notification. Advisors remain responsible for contextual review, and explanations describe associations rather than causes.
 
@@ -37,16 +37,16 @@ Build preprocessing and estimator as one scikit-learn `Pipeline`/`ColumnTransfor
 
 Use a fixed seed (`42`) and stratified three-way splitting: reserve 30% first, then split that holdout equally into validation and test sets. This yields 70% training, 15% validation, and 15% test (for row counts where those percentages are integral; otherwise use the nearest stratified integer allocation). `src/ml/preprocessing.py::stratified_split` implements this split and checks that each class has enough rows for all three partitions. Fix the seed for both splitting operations and record it in artifact metadata. Keep the test set untouched during model and threshold selection. Stratification preserves approximate class proportions; it does not address institution or time-based distribution shift.
 
-Compare at least:
+The two candidates used the following fixed configurations.
 
 1. **Baseline:** multiclass Logistic Regression with `lbfgs`, `C=1.0`, `max_iter=2000`, and `random_state=42`.
-2. **Stronger candidate:** `RandomForestClassifier` (`n_estimators=300`, `max_features="sqrt"`, `min_samples_leaf=2`, `class_weight="balanced_subsample"`, `random_state=42`, `n_jobs=1`). The random forest is a candidate; call it stronger only if evaluation supports that claim.
+2. **Selected candidate:** `RandomForestClassifier` (`n_estimators=300`, `max_features="sqrt"`, `min_samples_leaf=2`, `class_weight="balanced_subsample"`, `random_state=42`, `n_jobs=1`).
 
-Choose the candidate with the highest validation macro-F1. Break an exact tie with higher Dropout recall; if both metrics tie, choose Logistic Regression as the simpler model. Do not tune against or inspect test results before selection. Once selected, refit the complete pipeline on training plus validation rows, then evaluate the held-out test partition once. Report validation metrics for both candidates and final test metrics for the selected model.
+Validation macro-F1 determined selection. An exact tie would favor higher Dropout recall and then Logistic Regression. The forest won 0.6666 to 0.6575. The final pipeline fitted 3,760 training and validation rows and scored 664 held-out rows. Reproduction repeated that evaluation on the same split. Demonstration predictions can include development records. Dashboard distributions cannot estimate independent performance, and results at other institutions or on future cohorts remain unverified.
 
 ## 7. Evaluation metrics
 
-Report, for each candidate and the selected model:
+The validation reports for both candidates and the selected model’s test report include accuracy, weighted F1 and the following measures.
 
 - macro-F1 across the three classes;
 - per-class recall for Dropout, Enrolled, and Graduate;
@@ -90,12 +90,12 @@ At runtime, `POST /students/{student_id}/predictions` remains the Advisor-facing
 model_version_id
 predicted_outcome                 # Dropout | Enrolled | Graduate
 probabilities                     # all three named classes, sum to 1
-explanation_factors                # list of structured factors; empty until v0.3 explainer is connected
+explanation_factors               # ranked contributions for the predicted class
 ```
 
-The prediction service selects a registered artifact, applies the same serialized preprocessing, filters inputs to the training feature allowlist, and returns the version ID with the estimate. The API verifies the version is registered, stores the class probabilities, timestamp and version in `predictions`, and writes the prediction audit event. In v0.3, the adapter's `explanation_factors` are stored in that same prediction row; `GET /students/{student_id}/predictions` returns the factors with each history item, and `GET /predictions/{prediction_id}/explanation` retrieves them with the matching prediction ID, student ID, outcome, model version, and timestamp. The API does not recompute an explanation during retrieval. Until the v0.3 explainer supplies factors, the list is empty. The dashboard should display the outcome, all probabilities, model version, generation time, history, and a clear decision-support notice.
+`predict_student()` applies the allowlist and saved pipeline from one registered version. The prediction API stores the result, timestamp, version and factors together and audits the request. `GET /students/{student_id}/predictions` returns stored history. `GET /predictions/{prediction_id}/explanation` reads the original explanation without recomputing it. If prediction or SHAP validation fails, the API saves no new estimate.
 
-If the model is unavailable, unregistered, incompatible with the feature schema, or given invalid data, return an understandable error and do not persist or display a new estimate. Preserve the current `ModelUnavailableError` and `InvalidPredictionInputError` adapter behavior. Target response time is under five seconds excluding startup and initial model loading (NFR-03); measure it in the documented demonstration setup.
+An invalid input returns HTTP 422. Unavailable or incompatible models and failed explanations return HTTP 503. The API stores no new estimate on these failures. The [warmed benchmark](testing.md#nfr-03-warmed-prediction-api) includes all prediction and persistence stages.
 
 ## 9.1 Individual SHAP explanation usage (v0.3.0)
 
@@ -135,9 +135,9 @@ JSON, CSV and a horizontal-bar SVG chart are written under `models/<model_versio
 
 Global feature importance is a cohort-level summary of how this fitted model uses inputs under the selected tree-path-dependent SHAP assumptions. It does not explain a particular student, indicate whether a feature raises or lowers an individual class probability, establish causation, or measure fairness. Correlated features may divide or mask importance; equal-class averages can differ from class-specific rankings; historical UCI data and class imbalance limit transfer. Excluded sensitive attributes can still have correlated proxies, and global scores can hide subgroup error differences.
 
-## 9.3 Risk grouping and performance reporting (v0.5.0 design)
+## 9.3 Risk grouping and performance reporting
 
-The [ML reporting design](v0.5.0_ml_reporting_design.md) covers FR-09, FR-27, FR-28 and FR-30. The existing report maps the latest original Dropout prediction to High, Enrolled to Medium and Graduate to Low. Its probability belongs to the selected class. Reviews never change that classification. No approved numeric cutoffs were found. The optional Dropout-probability policy requires team approval before implementation.
+The [reporting design](v0.5.0_ml_reporting_design.md) covers FR-09, FR-27, FR-28 and FR-30. `src/ml/risk.py` maps the latest original class to High for Dropout, Medium for Enrolled and Low for Graduate. No prediction means Not assessed. Invalid records are counted separately. No probability cutoffs apply. The displayed score belongs to the original predicted class.
 
 For model information, use the matching registered version's held-out macro-F1, per-class recalls and confusion matrix. Keep the limitations and human-review notice visible. See design §§4–6 for the schema and verification cases.
 
@@ -195,9 +195,14 @@ The dataset is historical and comes from a particular higher-education setting. 
 | FR-14 | Three named outcome labels are returned. |
 | FR-15 | A probability for every class is returned and persisted. |
 | FR-16 | Artifact version and generation time are stored and displayed. |
-| FR-17 | Every displayed estimate carries the decision-support notice. |
+| FR-17 | The application requires a decision-support notice with each estimate. Final display review remains pending. |
 | FR-18 | SQLite prediction history remains linked to student and model version. |
-| NFR-03 | Local inference; response-time target excludes initial model loading and must be measured. |
+| FR-19, NFR-05 | Separate review records preserve original predictions and explanations. |
+| FR-20, FR-21, NFR-09 | [SHAP evidence](explainability_evaluation.md#release-reproduction) covers same-version explanations and global importance. |
+| FR-09, FR-27, FR-28 | Latest original predictions determine cohort risk and export values. |
+| FR-30 | Model Limitations retrieves version-specific limitations and held-out results. |
+| NFR-03 | [Warmed API benchmark](testing.md#nfr-03-warmed-prediction-api) passed 50 of 50 requests, maximum 0.527 seconds. |
+| NFR-16, NFR-17 | [Release evidence](testing.md#v100-member-2-release-verification) records 232 passing tests in a fresh Windows Python environment. |
 | NFR-04 | Invalid/unavailable model paths return clear errors and do not save an estimate. |
 | NFR-10 | Sensitive fields and their exclusion from prediction are documented; no automatic decisions or actions. |
 | NFR-11 | Fetching, training, serving, API/database, and dashboard retain separate responsibilities. |
