@@ -112,21 +112,63 @@ Follow the [isolated installation and registration instructions](../README.md#ml
 
 ### Optional independent training and evaluation
 
-Only use these commands to run a new experiment. From the repository root, use the environment above and extract the original semicolon-delimited [UCI 697 dataset](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success) to `data/raw/data.csv`. Verify the raw bytes before training. Re-exporting the CSV can change its fingerprint. Each run uses a new version in an ignored scratch directory.
+From the repository root, extract the original semicolon-delimited [UCI 697 dataset](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success) to `data/raw/data.csv`. Re-exporting it can change its fingerprint. The commands below use the verification environment from the 2026-12-29 run. For a fresh [release setup](../README.md#ml-release-setup), change only the interpreter path to `.\.venv-release\Scripts\python.exe`. Each run creates a unique temporary root. The experiment version is separate from the registry and the production directory.
 
 ```powershell
-$python = ".\.venv-release\Scripts\python.exe"
+$python = ".\data\processed\verify-1c25522\Scripts\python.exe"
 $csv = "data/raw/data.csv"
+$root = Join-Path $env:TEMP ("se-gp02-" + [guid]::NewGuid().ToString("N"))
+$version = "reproduction-fe0c567"
+Write-Output $root
 if ((Get-FileHash $csv -Algorithm SHA256).Hash -ne "a1b1a6531bbb93a5c7fdf0093b47172776652a4ffb12342fb79655c85b74801b") { throw "Unexpected UCI CSV" }
-$root = "data/processed/reproduction"
-$version = "reproduction-" + [guid]::NewGuid().ToString("N")
+& $python -c "import json,platform; from src.ml.train import FEATURE_COLUMNS,RANDOM_SEED; m=json.load(open('models/student-outcome-v0.2.0/metadata.json')); assert len(FEATURE_COLUMNS)==26 and list(FEATURE_COLUMNS)==m['feature_list'] and RANDOM_SEED==42; print(platform.platform(),platform.python_version())"
+if ($LASTEXITCODE) { throw "Configuration check failed" }
 & $python -m src.ml.train --input $csv --output-dir $root --model-version $version
 if ($LASTEXITCODE) { throw "Training failed" }
 & $python -m src.ml.evaluate --input $csv --model-root $root --model-version $version --output-dir "$root/$version/evaluation"
 if ($LASTEXITCODE) { throw "Evaluation failed" }
+$env:UCI_REPRO_DIR = "$root\$version"
+& $python -m pytest tests/test_train.py tests/test_preprocessing.py tests/test_evaluate.py -q --tb=short
 ```
 
 Training writes a new pipeline and metadata. Evaluation checks the model and dataset digests, refits the validation candidates and scores the selected artifact on the test split. Compare split counts, class order, confusion matrix and scores against this report. Timestamps and runtime measurements vary. Neither command registers a model. Keep experimental outputs separate from the retained version. Training alone does not create the SHAP companions required for publication. Never copy another version's companions to activate an experiment.
+
+### Verified reproduction on 2026-12-29
+
+The run used `main` at `fe0c567`, Windows 11 build 26300, Python 3.13.0, pandas 3.1.2, NumPy 2.6.0, SciPy 1.18.1, scikit-learn 1.10.0 and joblib 1.6.0. The installed packages matched [the complete constraints](../constraints-win-py313.txt). Training finished at 19:21:17 UTC under `%TEMP%\se-gp02-5100fd7a9c4740b39bb51f5c71bf249c\reproduction-fe0c567`. No publication command ran.
+
+The CSV fingerprint above, ordered 26 features, preprocessing settings, transformed names, candidate parameters, seed 42 and stratified partition counts matched production. Both candidates fitted 3,096 training rows and scored the same 664 validation rows. Random Forest won on validation macro-F1 despite lower accuracy and Dropout recall. Neither tie-breaker was needed. The selected pipeline was fitted afresh on 3,760 rows. Only this winner scored the remaining 664 test rows. Evaluation repeated candidate validation and checked the winner before loading the saved experiment pipeline for test scoring. Both test scores describe the same holdout.
+
+**Published and reproduced scores were exactly equal** before rounding. The comparison used [the published JSON](../models/student-outcome-v0.2.0/evaluation/evaluation_results.json) and the experiment's matching file. Every displayed score has a difference of zero.
+
+| Partition and candidate | Accuracy | Macro-F1 | Weighted F1 | Dropout recall | Enrolled recall | Graduate recall |
+|---|---:|---:|---:|---:|---:|---:|
+| Validation, Logistic Regression | 0.740964 | 0.657548 | 0.727041 | 0.727700 | 0.327731 | 0.897590 |
+| Validation, Random Forest | 0.734940 | 0.666577 | 0.728186 | 0.708920 | 0.403361 | 0.870482 |
+| Test, refitted Random Forest | 0.756024 | 0.680665 | 0.748581 | 0.766355 | 0.378151 | 0.885196 |
+
+All 27 confusion-matrix cells matched. Each row below gives predicted counts in Dropout, Enrolled, Graduate order for the indicated actual class.
+
+| Partition and candidate | Actual Dropout | Actual Enrolled | Actual Graduate |
+|---|---|---|---|
+| Validation, Logistic Regression | 155, 21, 37 | 35, 39, 45 | 15, 19, 298 |
+| Validation, Random Forest | 151, 21, 41 | 38, 48, 33 | 13, 30, 289 |
+| Test, refitted Random Forest | 164, 29, 21 | 31, 45, 43 | 15, 23, 293 |
+
+**Differences investigated.** The training metadata differed only in path, version, timestamp and NumPy version (2.5.5 originally). Both model files independently hashed to the production SHA-256 below. This establishes byte equality for this run. The evaluation reports differed only in run identifiers, paths, timestamps and elapsed times. For example, validation fit times changed from 0.3241 to 0.2676 seconds for Logistic Regression and 1.9200 to 1.8007 seconds for Random Forest. Timing is measured separately and never enters selection. Scikit-learn warned about the future removal of the Logistic Regression parameter `C`. The approved `C=1.0` and all other parameters were retained.
+
+The [training tests](../tests/test_train.py) trace feature rows and scoring labels through the actual training pipeline on synthetic data and check both tie-breakers. With `UCI_REPRO_DIR` set, they also compare the experiment and release metadata, complete classification reports and matrices, checking each artifact against its own digest. Without that variable only the external comparison skips.
+
+### Independent repeat on 2026-12-29
+
+At 19:25:31 UTC a second fit completed in `%TEMP%\se-gp02-b255b8ba1a244d039ef824ac8d5a04d1\reproduction-fe0c567-repeat`. The commands above were repeated with `$version = "reproduction-fe0c567-repeat"` and a fresh generated root. The environment still matched the constraints. The CSV digest, feature order, split, candidate configurations, selected model, every score and every matrix cell matched the first run and release. The model SHA-256 was again identical. Validation fit times were 0.2564 seconds for Logistic Regression and 1.8100 seconds for Random Forest. No new discrepancies were found.
+
+Additional PowerShell checks used the same shell variables. The two hashes matched and the package comparison returned no differences.
+
+```powershell
+Get-FileHash "$env:UCI_REPRO_DIR/model.joblib",models/student-outcome-v0.2.0/model.joblib | Format-List Hash
+Compare-Object (Get-Content constraints-win-py313.txt) (& $python -m pip freeze)
+```
 
 ## Published files
 

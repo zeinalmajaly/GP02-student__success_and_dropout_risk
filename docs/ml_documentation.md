@@ -60,7 +60,17 @@ Record the UCI dataset ID, retrieval date, dataset fingerprint (where available)
 
 Use the [release environment](../README.md#ml-release-setup) for the retained model. For a new experiment, follow the [separate output and version commands](model_evaluation.md#optional-independent-training-and-evaluation). The default directory already exists in this checkout. `src.ml.train.train_and_save()` refuses existing versions and writes only the new pipeline and metadata. The historical Python alias `train_and_publish` has the same file-only behavior. Evaluation writes reports under the experimental version. SQLite registration is a separate operation.
 
-The completed run's measured comparison, final test metrics, confusion matrix, and artifact checksum are recorded in [model_evaluation.md](model_evaluation.md). These are observed results for this dataset and split, not expected performance at another institution.
+### Training verification (FR-11, NFR-12, NFR-16)
+
+On 2026-12-29 the [isolated reproduction](model_evaluation.md#optional-independent-training-and-evaluation) verified the UCI 697 CSV digest and the 26 ordered inputs, then ran both training and evaluation in a fresh temporary directory as `reproduction-fe0c567`. Use the linked PowerShell commands with the [tested dependency constraints](../constraints-win-py313.txt). Keep the experiment directory available until the comparison finishes. Set `UCI_REPRO_DIR` to the version directory containing its `metadata.json` and run `python -m pytest tests/test_train.py -q` in that environment.
+
+With seed 42, both candidate pipelines fitted preprocessing and classification on 3,096 rows. The 664 validation rows gave macro-F1 of 0.657548 for Logistic Regression and 0.666577 for Random Forest. The selection rule uses validation macro-F1, then validation Dropout recall, then Logistic Regression on an exact double tie. Only the selected Random Forest was refitted on 3,760 rows and scored on the 664 held-out rows. The training tests trace the fit, prediction and scoring order. The independent evaluator checks its validation winner against the artifact before calculating test metrics.
+
+All three sets of accuracy, macro-F1, weighted F1, class recalls and confusion matrices matched the published reports exactly. The reproduced model also had the original SHA-256. See [results and differences](model_evaluation.md#verified-reproduction-on-2026-12-29) for the runtime comparison and environment details. Reproduction verifies the original split and methodology. It provides no independent evidence of generalization to another institution.
+
+The [second isolated run](model_evaluation.md#independent-repeat-on-2026-12-29) confirmed the same results. In `tests/test_train.py`, the synthetic row trace now also records the evaluator's call to `_choose_model()`. Both validation scoring calls must precede selection. The only subsequent prediction and scoring calls use the saved winner and the test partition. The focused suite passed all 16 tests with the repeat directory supplied.
+
+### Registration and minimum input
 
 Publish an evaluated artifact with `python -m src.ml.publish --metadata models/<model_version_id>/metadata.json`. The command verifies the immutable artifact exists and matches its SHA-256, requires completed final-test metrics, validates the version ID and metadata, then registers it in the existing SQLite `model_versions` table in a transaction. It rejects duplicate version IDs; it never overwrites a released version. Restrict artifact loading to trusted files produced by this project because joblib deserialization can execute code.
 
