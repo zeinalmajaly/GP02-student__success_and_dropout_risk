@@ -118,14 +118,15 @@ Each factor's `contribution` is a signed SHAP attribution in probability units f
 
 Install the declared `shap` dependency from `requirements.txt`. The artifact's adjacent `explainability/` directory must contain a trusted `background.joblib` with exactly 100 rows of raw allowlisted features and a `background_metadata.json` containing matching `model_version_id`, `model_artifact_sha256`, `background_sha256`, `background_id`, and ordered `feature_list`. The background is checksum-bound and validated for model/version provenance; tree-path-dependent SHAP does not use it as a feature-dependence sample. The saved preprocessing pipeline transforms the student row. Missing or mismatched model/background files make explanation generation unavailable and prevent a new prediction from being stored.
 
-`predict_student` raises `InvalidPredictionInputError` for invalid feature input or a missing student ID, and `ModelUnavailableError` when the model, background, SHAP result, schema, or reconstruction check is unavailable/incompatible. The absolute reconstruction tolerance is `5e-5` (`src.ml.explain.RECONSTRUCTION_ATOL`).
+`predict_student` raises `InvalidPredictionInputError` for invalid feature input or a missing student ID, and `ModelUnavailableError` when the model, background, SHAP result, schema, or reconstruction check is unavailable/incompatible. The absolute reconstruction tolerance is `1e-5` (`src.ml.explain.RECONSTRUCTION_ATOL`).
 
 ## 9.2 Global SHAP feature importance (v0.3.0)
 
-Run the global importance export without training or changing the registered artifact:
+For a newly trained forest, [generate its deterministic background and verify publication in a temporary database](explainability_design.md#33-generate-the-companion-for-a-new-forest). For an already registered production version, export to a fresh temporary location to preserve the saved results:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.ml.global_importance --model-version student-outcome-v0.2.0 --input data/raw/data.csv
+$out = Join-Path $env:TEMP ("global-check-" + [guid]::NewGuid().ToString("N"))
+.\.venv-release\Scripts\python.exe -m src.ml.global_importance --model-version student-outcome-v0.2.0 --input data/raw/data.csv --output-dir $out
 ```
 
 The command loads the exact registered model version and checksum, validates the local UCI dataset fingerprint against model metadata, reconstructs the v0.2.0 stratified split with seed 42, and explains the 664-row held-out test feature partition without passing test labels to SHAP. The fitted preprocessing step transforms test rows. Tree-path-dependent SHAP uses the fitted trees' training-path distribution and does not consume the companion background as an interventional sample. For each of Dropout, Enrolled and Graduate, encoded SHAP values are first summed with sign to each original source feature and row, then absolute-valued and averaged across test rows. Overall importance is the equal arithmetic mean of the three class-specific values, so class prevalence does not determine ranking.

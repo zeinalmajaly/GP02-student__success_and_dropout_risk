@@ -201,6 +201,19 @@ def test_probability_space_additivity_uses_selected_class_output(
     assert result["absolute_reconstruction_error"] <= explain.RECONSTRUCTION_ATOL
 
 
+def test_reject_probability_error_between_old_and_release_tolerances(explainer_context):
+    model, features, _ = explainer_context
+    predicted = str(model.predict(features)[0])
+    probabilities = dict(zip(model.classes_, model.predict_proba(features)[0], strict=True))
+    probabilities[predicted] -= 2e-5
+    with pytest.raises(explain.ExplanationError, match="reconstruct"):
+        explain.explain_prediction(
+            student_id=STUDENT_ID, features=features, model_version_id=MODEL_VERSION,
+            model=model, predicted_outcome=predicted, probabilities=probabilities,
+            artifact_path="synthetic-model.joblib", model_sha256="a" * 64,
+        )
+
+
 def test_invalid_features_and_student_id_are_rejected(
     explainer_context: tuple[Pipeline, pd.DataFrame, pd.DataFrame],
 ) -> None:

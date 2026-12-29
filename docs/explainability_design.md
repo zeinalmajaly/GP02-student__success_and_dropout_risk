@@ -36,6 +36,43 @@ The design keeps prediction and explanation tied to one resolved artifact versio
 5. **Fail closed:** an explanation or consistency error prevents persistence of a new estimate; a global summary from another version is never returned.
 6. **Keep human review:** contributions describe the model calculation, not causation, certainty, eligibility or a recommended intervention.
 
+### 3.3 Generate the companion for a new forest
+
+Use the [verified Windows environment](../README.md#ml-release-setup) and the [isolated training procedure](model_evaluation.md#optional-independent-training-and-evaluation). Run the following from the repository root after training, with the same `$python`, `$root`, `$version` and `$csv`. Only a trusted Random Forest can use the current SHAP service. The generator reads the pipeline checksum and training metadata without fitting a model or accessing the application database.
+
+```powershell
+$dir = Join-Path $root $version
+& $python -m src.ml.background --metadata "$dir/metadata.json" --input $csv
+if ($LASTEXITCODE) { throw "Background generation failed" }
+```
+
+`src/ml/background.py::generate_background()` verifies the adjacent model digest, ordered schema, UCI 697 source fingerprint, seed and split configuration. It uses the training loader and stratified split with seed 42. It concatenates the 3,096 training rows followed by the 664 validation rows, resetting their index. The 664 test rows never enter the sample. Pandas `sample(n=100, replace=False, random_state=42)` selects positions in this concatenation. The metadata keeps those zero-based positions in draw order. The saved frame has a fresh index, all 26 raw allowlisted columns in training order and no labels.
+
+The utility stages `background.joblib` (uncompressed joblib, protocol 5) and `background_metadata.json` together before installing the new `explainability/` directory. Metadata records the background ID, model version and SHA-256, CSV and background SHA-256, seed, positions, schema, sample size and package versions. The production directory and any existing companion directory are protected. Use a fresh experiment directory to repeat generation. The sample verifies provenance and supplies a publication probe. TreeExplainer still uses tree paths, with no background passed as its dependence distribution.
+
+### 3.4 Verify in an isolated registry
+
+For a reproduction of the retained forest, run the following block in the same shell. It restores the previous database setting after checking the candidate. Use a new export directory on every run. The exact global comparison applies to a reproduction of this release only.
+
+```powershell
+$previousDb = $env:APP_DB_PATH
+$check = Join-Path $dir ([guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $check | Out-Null
+try {
+    $env:APP_DB_PATH = "$check/verify-shap.db"
+    & $python -m src.ml.publish --metadata "$dir/metadata.json"
+    if ($LASTEXITCODE) { throw "Publication check failed" }
+    $env:SHAP_REPRO_DIR = "$check/global-check"
+    & $python -m src.ml.global_importance --model-version $version --input $csv --output-dir $env:SHAP_REPRO_DIR
+    if ($LASTEXITCODE) { throw "Global export failed" }
+} finally {
+    $env:APP_DB_PATH = $previousDb
+}
+& $python -m pytest tests/test_background.py tests/test_explainability.py -q
+```
+
+The real-data test expects the original CSV at `data/raw/data.csv`. The saved-result comparison reads `SHAP_REPRO_DIR`. See [verification evidence](explainability_evaluation.md#release-reproduction).
+
 ## 4. Input and output structures
 
 ### 4.1 Individual explanation input
