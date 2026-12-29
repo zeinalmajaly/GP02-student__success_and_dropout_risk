@@ -369,3 +369,228 @@ def test_audit_log_is_paginated_and_filters_by_target_type(
     assert response.json()["total"] == 1
     assert response.json()["total_pages"] == 1
     assert response.json()["items"][0]["action"] == "user_created"
+def test_deactivated_user_existing_session_is_rejected(
+    administration_client: TestClient,
+) -> None:
+    """ADM-01: Deactivated users must lose existing session access."""
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    advisor = _headers(
+        administration_client, "advisor@example.test", "advisor-pass"
+    )
+
+    before = administration_client.get(
+        "/auth/me", headers=advisor
+        
+    )
+
+    assert before.status_code == 200
+
+    user_id = before.json()["id"]
+
+    deactivate = administration_client.patch(
+        f"/admin/users/{user_id}",
+        headers=admin,
+        json={"is_active": False},
+    )
+
+    assert deactivate.status_code == 200
+    assert deactivate.json()["is_active"] is False
+
+    after = administration_client.get(
+        "/auth/me", headers=advisor
+    )
+
+    assert after.status_code == 401
+def test_role_change_updates_existing_session_permissions(
+    administration_client: TestClient,
+) -> None:
+    """ADM-02: Role changes must update existing session permissions."""
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    advisor = _headers(
+        administration_client, "advisor@example.test", "advisor-pass"
+    )
+
+    profile = administration_client.get(
+        "/auth/me", headers=advisor
+    )
+
+    assert profile.status_code == 200
+    user_id = profile.json()["id"]
+
+    url = "/admin/audit-events"
+
+    before = administration_client.get(url, headers=advisor)
+    assert before.status_code == 403
+
+    promote = administration_client.patch(
+        f"/admin/users/{user_id}",
+        headers=admin,
+        json={"role": "Administrator"},
+    )
+
+    assert promote.status_code == 200
+    assert promote.json()["role"] == "Administrator"
+
+    allowed = administration_client.get(url, headers=advisor)
+    assert allowed.status_code == 200
+
+    demote = administration_client.patch(
+        f"/admin/users/{user_id}",
+        headers=admin,
+        json={"role": "Advisor"},
+    )
+
+    assert demote.status_code == 200
+    assert demote.json()["role"] == "Advisor"
+
+    denied = administration_client.get(url, headers=advisor)
+    assert denied.status_code == 403
+def test_unauthorized_csv_export_is_rejected(
+    administration_client: TestClient,
+) -> None:
+    """ADM-03: Prevent unauthorized access to CSV exports."""
+
+    url = "/reports/cohort/export"
+
+    unauthenticated = administration_client.get(url)
+
+    assert unauthenticated.status_code == 401
+
+    advisor = _headers(
+        administration_client, "advisor@example.test", "advisor-pass"
+    )
+
+    forbidden = administration_client.get(url, headers=advisor)
+
+    assert forbidden.status_code == 403
+    assert "text/csv" not in forbidden.headers.get("content-type", "")
+    assert "content-disposition" not in forbidden.headers
+def test_empty_cohort_report_returns_zero_results(
+    administration_client: TestClient,
+) -> None:
+    """ADM-04: Unmatched course filters must return an empty report."""
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    response = administration_client.get(
+        "/reports/cohort",
+        headers=admin,
+        params={"course": "NONEXISTENT-COURSE"},
+    )
+
+    assert response.status_code == 200
+
+    report = response.json()
+
+    assert report["course"] == "NONEXISTENT-COURSE"
+    assert report["total"] == 0
+    assert report["items"] == []
+    assert all(value == 0 for value in report["counts"].values())
+    assert all(value == 0 for value in report["risk_level_counts"].values())
+    assert all(value == 0 for value in report["assessment_counts"].values())
+def test_role_change_audit_log_accuracy(
+    administration_client: TestClient,
+) -> None:
+    """ADM-05: Verify accurate audit records for role changes."""
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    advisor = _headers(
+        administration_client, "advisor@example.test", "advisor-pass"
+    )
+
+    profile = administration_client.get(
+        "/auth/me", headers=advisor
+    )
+
+    assert profile.status_code == 200
+    user_id = profile.json()["id"]
+
+    update = administration_client.patch(
+        f"/admin/users/{user_id}",
+        headers=admin,
+        json={"role": "Administrator"},
+    )
+
+    assert update.status_code == 200
+
+    audit = administration_client.get(
+        "/admin/audit-events",
+        headers=admin,
+        params={"action": "user_role_changed"},
+    )
+
+    assert audit.status_code == 200
+
+    records = audit.json()["items"]
+
+    assert len(records) == 1
+
+    event = records[0]
+
+    assert event["action"] == "user_role_changed"
+    assert event["actor_email"] == "admin@example.test"
+    assert event["target_type"] == "user"
+    assert event["target_id"] == str(user_id)
+    assert event["details"]["old_role"] == "Advisor"
+    assert event["details"]["new_role"] == "Administrator"
+    assert event["occurred_at"]
+    assert event["event_id"]
+def test_filtered_csv_matches_cohort_report(
+    administration_client: TestClient,
+) -> None:
+    """ADM-06: Exported CSV must match the filtered cohort report."""
+
+    import csv
+    from io import StringIO
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    filters = {"course": "171", "risk_level": "High"}
+
+    report = administration_client.get(
+        "/reports/cohort",
+        headers=admin,
+        params=filters,
+    )
+
+    exported = administration_client.get(
+        "/reports/cohort/export",
+        headers=admin,
+        params=filters,
+    )
+
+    assert report.status_code == 200
+    assert exported.status_code == 200
+    assert exported.headers["content-type"].startswith("text/csv")
+
+    rows = list(csv.DictReader(StringIO(exported.text)))
+    items = report.json()["items"]
+
+    assert len(rows) == len(items) == report.json()["total"] == 1
+
+    row = rows[0]
+    item = items[0]
+
+    assert row["student_id"] == item["student_id"] == "STU001"
+    assert row["synthetic_name"] == item["synthetic_name"]
+    assert row["course"] == item["course"] == "171"
+    assert row["risk_level"] == item["risk_level"] == "High"
+    assert row["predicted_outcome"] == item["predicted_outcome"]
+    assert row["model_version_id"] == item["model_version_id"]
+    assert row["generated_at"] == item["generated_at"]
+    assert float(row["probability"]) == pytest.approx(item["probability"])

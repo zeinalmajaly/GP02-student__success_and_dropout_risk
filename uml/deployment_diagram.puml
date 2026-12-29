@@ -1,0 +1,87 @@
+@startuml
+title AI Student Success and Dropout-Risk Support System\nDeployment Diagram - v0.5.0
+
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName Arial
+skinparam ArrowColor #34495E
+skinparam nodeBackgroundColor #EAF2F8
+skinparam componentBackgroundColor #FFFFFF
+skinparam databaseBackgroundColor #D5F5E3
+skinparam artifactBackgroundColor #FCF3CF
+
+actor Advisor
+actor Administrator
+
+node "Client Environment" as Client {
+    component "Web Browser" as Browser
+}
+
+node "Application Host\nLocal Deployment" as Host {
+
+    node "Presentation Layer" as Frontend {
+        component "Streamlit Dashboard\nPort 8501 (default)" as Dashboard
+    }
+
+    node "Backend Environment" as Backend {
+        component "FastAPI Application\nPort 8000" as API
+        component "Authentication and\nRole-Based Access Control" as Auth
+        component "Prediction and\nExplainability Service" as ML
+        component "Student Support\nWorkflow" as Workflow
+        component "Administration and\nReporting Service" as Reporting
+        component "Audit Logging" as Audit
+    }
+
+    node "Local Storage" as Storage {
+        database "SQLite Database\ndata/processed/app.db" as DB
+        artifact "Trained ML Model\nmodel.joblib" as Model
+        artifact "Model Metadata\nmetadata.json" as Metadata
+        artifact "SHAP Background\nbackground.joblib" as Background
+    }
+}
+
+artifact "Downloaded CSV Report" as CSV
+
+Advisor --> Browser : Access student support
+Administrator --> Browser : Manage users and reports
+
+Browser --> Dashboard : Web interface
+Dashboard --> API : HTTP requests\nJSON / Bearer token
+
+API --> Auth : Validate identity and role
+API --> ML : Request prediction
+API --> Workflow : Manage follow-up actions
+API --> Reporting : Reports and administration
+API --> Audit : Record relevant events
+
+Auth --> DB : Users and sessions
+ML --> DB : Model registry and student data
+API --> DB : Save and retrieve predictions
+Workflow --> DB : Reviews and follow-ups
+Reporting --> DB : Users and cohort data
+Audit --> DB : Audit events
+
+ML --> Model : Load trained model
+ML --> Metadata : Validate model version
+ML --> Background : Validate SHAP background
+
+Reporting --> API : Report data and CSV content
+API --> Dashboard : Authorized responses
+Dashboard --> Browser : Display results
+Browser --> CSV : Download report
+
+note right of Auth
+    Advisor and Administrator
+    permissions are enforced
+    by the backend.
+end note
+
+note bottom of Reporting
+    Administrator-only operations:
+    - User management
+    - Cohort reporting
+    - CSV export
+    - Audit log access
+end note
+
+@enduml

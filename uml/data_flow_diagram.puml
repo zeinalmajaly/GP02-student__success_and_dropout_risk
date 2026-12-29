@@ -1,0 +1,91 @@
+@startuml
+title AI Student Success and Dropout-Risk Support System\nData Flow Diagram - v0.5.0
+
+left to right direction
+
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam ArrowColor #34495E
+skinparam rectangleBackgroundColor #EAF2F8
+skinparam databaseBackgroundColor #D5F5E3
+skinparam defaultFontName Arial
+
+actor Advisor
+actor Administrator
+
+rectangle "1.0\nAuthentication and\nAuthorization" as Auth
+rectangle "2.0\nStudent Records\nManagement" as Students
+rectangle "3.0\nPrediction and\nExplainability" as Prediction
+rectangle "4.0\nStudent Support\nWorkflow" as Workflow
+rectangle "5.0\nUser Administration" as Users
+rectangle "6.0\nCohort Reporting\nand Risk Analysis" as Reports
+rectangle "7.0\nCSV Export" as Export
+rectangle "8.0\nAudit Management" as Audit
+
+database "D1\nUsers and Sessions" as D1
+database "D2\nStudent Records" as D2
+database "D3\nPredictions and\nExplanations" as D3
+database "D4\nFollow-ups and\nPrediction Reviews" as D4
+database "D5\nAudit Events" as D5
+database "D6\nModel Registry\nand Artifacts" as D6
+
+Advisor --> Auth : Login credentials
+Administrator --> Auth : Login credentials
+
+Auth --> D1 : Session data
+D1 --> Auth : Account and role information
+
+Auth --> Advisor : Authentication result
+Auth --> Administrator : Authentication result
+
+Advisor --> Students : Search and filter requests
+Administrator --> Students : Student record requests
+D2 --> Students : Student profiles
+Students --> Advisor : Student information
+Students --> Administrator : Student information
+
+Advisor --> Prediction : Prediction request
+D2 --> Prediction : Student features
+D6 --> Prediction : Model and metadata
+Prediction --> D3 : Outcome, probabilities,\nversion and explanation
+Prediction --> Advisor : Prediction and factors
+Prediction --> Audit : Prediction event
+
+Advisor --> Workflow : Follow-up and review details
+D3 --> Workflow : Original prediction
+Workflow --> D4 : Actions and review history
+Workflow --> Advisor : Workflow status
+Workflow --> Audit : Review events
+
+Administrator --> Users : Account and role changes
+Users --> D1 : Updated user information
+Users --> Administrator : Management results
+Users --> Audit : User management events
+
+Administrator --> Reports : Course and risk filters
+D2 --> Reports : Student and course information
+D3 --> Reports : Latest prediction data
+Reports --> Administrator : Cohort statistics and risk groups
+
+Administrator --> Export : CSV export request
+Reports --> Export : Filtered report data
+Export --> Administrator : CSV file
+Export --> Audit : Export event
+
+Audit --> D5 : Recorded audit events
+Administrator --> Audit : Audit history request
+D5 --> Audit : Stored audit records
+Audit --> Administrator : Filtered audit history
+
+note bottom of Auth
+All protected operations require
+a valid session and permitted role.
+end note
+
+note bottom of Reports
+Risk classifications use original
+model predictions. Human reviews
+remain separate from model outputs.
+end note
+
+@enduml
