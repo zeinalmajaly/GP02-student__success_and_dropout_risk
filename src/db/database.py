@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import os
 from pathlib import Path
@@ -29,9 +30,16 @@ def get_connection() -> sqlite3.Connection:
     return connection
 
 
+@contextmanager
+def connection_scope() -> Iterator[sqlite3.Connection]:
+    """Finish the transaction before closing the connection owned by this scope."""
+    with closing(get_connection()) as connection, connection:
+        yield connection
+
+
 def initialize_database() -> None:
     """Create the application tables if they do not already exist."""
-    with get_connection() as connection:
+    with connection_scope() as connection:
         connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (

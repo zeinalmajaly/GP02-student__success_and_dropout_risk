@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from src.api.main import app
 from src.auth.security import hash_password
 from src.db.administration import summarize_cohort
-from src.db.database import get_connection
+from src.db.database import connection_scope
 from src.db.predictions import create_prediction, get_student_prediction_history, register_model_version
 from src.db.workflow import create_follow_up, record_prediction_review, update_follow_up
 from src.ml.risk import determine_risk_level
@@ -22,7 +22,7 @@ from src.ml.risk import determine_risk_level
 def administration_client(tmp_path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv("APP_DB_PATH", str(tmp_path / "administration.sqlite"))
     with TestClient(app) as client:
-        with get_connection() as connection:
+        with connection_scope() as connection:
             connection.executemany(
                 "INSERT INTO users (email, full_name, password_hash, role) VALUES (?, ?, ?, ?)",
                 [
@@ -188,7 +188,7 @@ def test_probability_sum_just_outside_tolerance(total):
 
 
 def test_tied_predictions_use_same_version_for_history_and_risk(administration_client):
-    with get_connection() as connection:
+    with connection_scope() as connection:
         register_model_version(connection, model_version_id="second", artifact_path="second.joblib",
                                intended_use="Test")
         connection.executemany(
@@ -206,7 +206,7 @@ def test_tied_predictions_use_same_version_for_history_and_risk(administration_c
 
 
 def test_individual_and_aggregate_risk_match_with_out_of_order_history(administration_client):
-    with get_connection() as connection:
+    with connection_scope() as connection:
         # An older record inserted last must never displace the current estimate.
         connection.execute(
             """INSERT INTO predictions (prediction_id, student_id, requested_by_user_id,
@@ -249,7 +249,7 @@ def test_review_follow_up_and_reports_preserve_every_prediction(administration_c
     def snapshot(connection):
         return connection.execute("SELECT * FROM predictions ORDER BY student_id, rowid").fetchall()
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         original = snapshot(connection)
         before = summarize_cohort(connection)
         for row, action in zip(original, ("Overridden", "Dismissed")):
@@ -271,13 +271,13 @@ def test_review_follow_up_and_reports_preserve_every_prediction(administration_c
     for path in ("/reports/cohort", "/reports/cohort/export"):
         response = administration_client.get(path, headers=headers)
         assert response.status_code == 200
-        with get_connection() as connection:
+        with connection_scope() as connection:
             assert snapshot(connection) == original
             assert summarize_cohort(connection) == before
 
 
 def test_corrupt_latest_vector_does_not_restore_old_group(administration_client):
-    with get_connection() as connection:
+    with connection_scope() as connection:
         # Simulate a legacy invalid row in the isolated test database.
         connection.execute("PRAGMA ignore_check_constraints = ON")
         connection.execute(
@@ -297,7 +297,7 @@ def test_corrupt_latest_vector_does_not_restore_old_group(administration_client)
 def test_latest_model_risk_ignores_reviews_and_excludes_unassessed(administration_client):
     client = administration_client
     headers = _headers(client, "admin@example.test", "admin-pass")
-    with get_connection() as connection:
+    with connection_scope() as connection:
         connection.execute(
             """INSERT INTO students (student_id, synthetic_name, course, outcome, features_json)
                VALUES ('STU004', 'Test Student', '171', 'Graduate', '{}')"""
@@ -332,7 +332,7 @@ def test_latest_model_risk_ignores_reviews_and_excludes_unassessed(administratio
     assert client.get("/reports/cohort?risk_level=High", headers=headers).json()["total"] == 0
     csv = client.get("/reports/cohort/export?course=171", headers=headers).text
     assert csv.count("STU001") == 1 and "STU004" not in csv
-    with get_connection() as connection:
+    with connection_scope() as connection:
         assert connection.execute("SELECT * FROM predictions ORDER BY rowid").fetchall() == original
 
 

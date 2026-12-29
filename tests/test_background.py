@@ -9,7 +9,7 @@ import joblib
 import pandas as pd
 import pytest
 
-from src.db.database import get_connection, initialize_database
+from src.db.database import connection_scope, initialize_database
 from src.ml import background, explain, predictor, train
 from src.ml.publish import publish_model
 
@@ -81,7 +81,7 @@ def test_release_companion_publication_and_all_predicted_classes(tmp_path, monke
                                   joblib.load(saved / "background.joblib"), check_exact=True)
     monkeypatch.setenv("APP_DB_PATH", str(tmp_path / "trial.db"))
     initialize_database()
-    with get_connection() as connection:
+    with connection_scope() as connection:
         publish_model(path, connection)
     version, artifact, digest, model = predictor._active_model()
     assert version == info["model_version_id"]

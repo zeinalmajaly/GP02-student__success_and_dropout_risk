@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from src.api.main import app
 from src.auth.security import hash_password
-from src.db.database import get_connection, initialize_database
+from src.db.database import connection_scope, initialize_database
 
 
 REQUIRED_TABLES = {
@@ -36,7 +37,7 @@ def clean_backend(tmp_path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
 
 
 def _insert_staff_user(email: str, role: str) -> None:
-    with get_connection() as connection:
+    with connection_scope() as connection:
         connection.execute(
             "INSERT INTO users (email, full_name, password_hash, role) VALUES (?, ?, ?, ?)",
             (email, "Final Integration User", hash_password("Password123"), role),
@@ -55,7 +56,7 @@ def _login(client: TestClient, email: str) -> dict[str, str]:
 def test_clean_database_initializes_complete_schema_and_foreign_keys(
     clean_backend: Path,
 ) -> None:
-    with sqlite3.connect(clean_backend) as connection:
+    with closing(sqlite3.connect(clean_backend)) as connection:
         tables = {
             row[0]
             for row in connection.execute(
@@ -67,7 +68,7 @@ def test_clean_database_initializes_complete_schema_and_foreign_keys(
     assert REQUIRED_TABLES <= tables
     assert foreign_keys == 0
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 
 
@@ -111,7 +112,7 @@ def test_role_permissions_and_deactivated_account_are_enforced(
         assert client.get("/auth/administrator-only", headers=administrator).status_code == 200
         assert client.get("/auth/advisor-only", headers=administrator).status_code == 403
 
-        with get_connection() as connection:
+        with connection_scope() as connection:
             connection.execute(
                 "UPDATE users SET is_active = 0 WHERE email = ?",
                 ("advisor@example.test",),

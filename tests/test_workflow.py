@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from src.api.main import app
 from src.auth.security import hash_password
 from src.dashboard.api_client import APIClient
-from src.db.database import get_connection
+from src.db.database import connection_scope, get_connection
 from src.db.database import _migrate_prediction_reviews
 from src.db.predictions import create_prediction, register_model_version
 from src.db.workflow import (
@@ -30,7 +30,7 @@ from src.db.workflow import (
 def workflow_client(tmp_path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv("APP_DB_PATH", str(tmp_path / "workflow.sqlite"))
     with TestClient(app) as client:
-        with get_connection() as connection:
+        with connection_scope() as connection:
             connection.executemany(
                 "INSERT INTO users (email, full_name, password_hash, role) VALUES (?, ?, ?, ?)",
                 [
@@ -58,7 +58,7 @@ def _headers(client: TestClient, email: str, password: str) -> dict[str, str]:
 
 
 def _advisor_id() -> int:
-    with get_connection() as connection:
+    with connection_scope() as connection:
         row = connection.execute(
             "SELECT id FROM users WHERE email = 'advisor@example.test'"
         ).fetchone()
@@ -67,7 +67,7 @@ def _advisor_id() -> int:
 
 
 def _prediction_id() -> str:
-    with get_connection() as connection:
+    with connection_scope() as connection:
         return create_prediction(
             connection,
             student_id="STU001",
@@ -79,7 +79,7 @@ def _prediction_id() -> str:
 
 
 def _prediction_snapshot(prediction_id: str) -> tuple[object, ...]:
-    with get_connection() as connection:
+    with connection_scope() as connection:
         row = connection.execute(
             """SELECT prediction_id, predicted_outcome, prob_dropout, prob_enrolled,
                       prob_graduate, model_version_id, generated_at
@@ -172,7 +172,7 @@ def test_invalid_follow_up_transition_rejected_without_mutation(
     )
     assert invalid.status_code == 422
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         saved = get_follow_up(connection, action_id)
     assert saved["status"] == "Open"
     assert [item["event_type"] for item in saved["history"]] == ["CREATED"]
@@ -182,7 +182,7 @@ def test_follow_up_status_sequence_and_closed_update_rules(
     workflow_client: TestClient,
 ) -> None:
     advisor_id = _advisor_id()
-    with get_connection() as connection:
+    with connection_scope() as connection:
         action_id = create_follow_up(
             connection,
             student_id="STU001",
@@ -208,7 +208,7 @@ def test_follow_up_status_sequence_and_closed_update_rules(
                 note="Too late",
             )
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         saved = get_follow_up(connection, action_id)
     assert saved["status"] == "Closed"
     assert [item["event_type"] for item in saved["history"]] == [
@@ -361,7 +361,7 @@ def test_invalid_review_action_or_outcome_is_rejected_without_review(
     outcome: str | None,
 ) -> None:
     prediction_id = _prediction_id()
-    with get_connection() as connection:
+    with connection_scope() as connection:
         with pytest.raises(ValueError):
             record_prediction_review(
                 connection,
@@ -402,7 +402,7 @@ def test_override_reason_and_repeat_review_are_enforced_without_replacing_histor
     )
     assert duplicate.status_code == 409
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         rows = connection.execute(
             """SELECT review_id, action, human_reviewed_outcome, reason
                FROM prediction_reviews WHERE prediction_id = ?""",
@@ -429,7 +429,7 @@ def test_review_is_linked_to_only_the_requested_prediction(
     )
 
     assert response.status_code == 200
-    with get_connection() as connection:
+    with connection_scope() as connection:
         saved_review = connection.execute(
             "SELECT prediction_id FROM prediction_reviews WHERE review_id = ?",
             (response.json()["review_id"],),
@@ -446,7 +446,7 @@ def test_original_prediction_fields_are_database_immutable(
     prediction_id = _prediction_id()
     original = _prediction_snapshot(prediction_id)
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         with pytest.raises(sqlite3.IntegrityError, match="immutable"):
             connection.execute(
                 "UPDATE predictions SET predicted_outcome = 'Graduate' WHERE prediction_id = ?",
@@ -463,7 +463,7 @@ def test_legacy_prediction_decisions_migrate_once_without_changing_original(
     original_override = _prediction_snapshot(override_id)
     original_dismiss = _prediction_snapshot(dismiss_id)
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         connection.execute(
             """UPDATE predictions
                SET decision_status = 'Overridden',
@@ -553,7 +553,7 @@ def test_concurrent_review_attempt_retains_only_the_first_review(
     assert len(failures) == 1
     assert successes[0]["action"] in {"Accepted", "Overridden"}
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         reviews = connection.execute(
             """SELECT action, human_reviewed_outcome, reason
                FROM prediction_reviews WHERE prediction_id = ?""",
@@ -665,7 +665,7 @@ def test_prediction_decision_requires_reason_and_audits_change(
     )
     assert response.status_code == 200
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         audit = connection.execute(
             """SELECT action, target_id FROM audit_events
                WHERE action = 'prediction_dismissed' AND target_id = ?""",
@@ -679,7 +679,7 @@ def test_database_helpers_reject_invalid_prediction_link_and_decision(
 ) -> None:
     advisor_id = _advisor_id()
     prediction_id = _prediction_id()
-    with get_connection() as connection:
+    with connection_scope() as connection:
         connection.execute(
             """INSERT INTO students (student_id, synthetic_name, course, outcome, features_json)
                VALUES ('STU002', 'Other Student', '925', 'Graduate', '{}')"""
@@ -709,7 +709,7 @@ def test_follow_up_creation_requires_valid_assignee_and_date(
     workflow_client: TestClient,
 ) -> None:
     advisor_id = _advisor_id()
-    with get_connection() as connection:
+    with connection_scope() as connection:
         with pytest.raises(LookupError, match="Assignee"):
             create_follow_up(
                 connection,

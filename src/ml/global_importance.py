@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from src.db.database import PROJECT_ROOT, get_connection
+from src.db.database import PROJECT_ROOT, connection_scope
 from src.ml.explain import (
     EXPLANATION_METHOD,
     ExplanationError,
@@ -243,7 +243,7 @@ def export_global_importance(result: dict[str, Any], output_dir: str | Path) -> 
 def _load_versioned_model(model_version_id: str) -> tuple[Any, str, str, dict[str, Any]]:
     """Load one exact registered version without changing or retraining it."""
     try:
-        with get_connection() as connection:
+        with connection_scope() as connection:
             row = connection.execute(
                 "SELECT model_version_id, artifact_path FROM model_versions WHERE model_version_id = ?",
                 (model_version_id,),

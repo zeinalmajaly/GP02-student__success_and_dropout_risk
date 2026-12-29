@@ -1,5 +1,100 @@
 # Verification status
 
+## v1.0.0 Member 2 release verification
+
+Run on 2026-12-29 on `main` based on `c6f234e` with the predictor fix and regression tests in this working tree. The benchmark ran separately from pytest and coverage collection.
+
+**Final full suite (NFR-16)** — 232 collected, 232 passed, 0 failed, 0 errors, 0 skipped, 8 warnings in 265.42 seconds. Both optional reproduction comparisons ran. Statement coverage was 63% across `src/` (2,476 of 3,902 statements) and 77.1% in `src/ml/` (995 of 1,290). The eight warnings were one Starlette TestClient HTTPX deprecation, two FastAPI startup-event deprecations, two HTTP 422 constant deprecations and three scikit-learn Logistic Regression `C` future warnings from synthetic training. No SQLite resource warnings remained. The approved training parameters were unchanged.
+
+The production model and SHAP companion matched their pre-run SHA-256 digests, respectively `8e1206e822c759e2fa62d9e6fbba9c038aa964d7a3a61d01e5459d1d7a2f462b` and `0480a61fbd2ea62b9b7d0cc7f7cb630defe3d75fc5df639a5947465c4eb8d950`.
+
+### NFR-03 warmed prediction API
+
+**Passed on the local demonstration setup.** Every timed request returned HTTP 201 and completed within five seconds. The pass criterion uses the slowest request and requires zero failures. [Raw timings in execution order](v1.0.0_prediction_benchmark.json) are in seconds.
+
+| Measurement | Result |
+|---|---:|
+| Warm-up requests excluded | 3 |
+| Timed requests | 50 |
+| Minimum | 0.383749 s |
+| Median | 0.411223 s |
+| 95th percentile | 0.485044 s |
+| Maximum | 0.526671 s |
+| Failed requests | 0 |
+| Requests over 5 seconds | 0 |
+
+These are the final measurements after correcting SQLite connection lifetime. The earlier run also passed all 50 requests (median 0.368884 s, maximum 0.501955 s). The runs were assessed separately.
+
+[`benchmark_prediction.py`](../src/scripts/benchmark_prediction.py) verifies the CSV fingerprint, imports all 4,424 UCI records with synthetic identities into a fresh temporary SQLite database and registers the retained `student-outcome-v0.2.0` pipeline there. It launches one Uvicorn server on an ephemeral loopback port, signs in as a temporary Advisor and samples 53 distinct student IDs without replacement from sorted IDs using seed 42. Startup, model loading, login and the first three complete predictions are excluded.
+
+One Requests session sends sequential `POST /students/{student_id}/predictions` requests. Each `perf_counter` interval runs from immediately before the HTTP request through receipt of the full serialized body. It includes token authentication, SQLite student and registry lookup, feature validation, fitted preprocessing, model inference, probability validation, predicted-class Tree SHAP, probability reconstruction at absolute tolerance 1e-5, prediction and audit persistence, commit, history readback, API serialization and loopback transport.
+
+Outside each interval the client validates the response ID, class probability, version and 26 source factors. A separate SQLite connection verifies the committed prediction and matching factors. The median averages sorted observations 25 and 26. The nearest-rank 95th percentile is observation 48. The evidence applies to warmed single-client local requests. Concurrent load, remote networks and browser rendering were outside this measurement.
+
+### NFR-17 clean environment
+
+Windows 11 Home x64 build 10.0.26300, Intel Core i5-10210U at 1.60 GHz (4 cores, 8 logical processors), 8,415,133,696 bytes of OS-visible RAM. CPython 3.13.0 x64, pip 24.2 and SQLite 3.45.3. The fresh virtual environment excluded system site packages. Installation from the two requirements files with [Windows constraints](../constraints-win-py313.txt) succeeded after allowing package-index access. `pip check` found no broken requirements and `pip freeze` matched all 60 entries.
+
+| Software | Tested versions |
+|---|---|
+| HTTP and API | FastAPI 0.170.3, Starlette 1.11.2, Uvicorn 0.58.0, Requests 2.34.2, HTTPX 0.29.0 |
+| ML | pandas 3.1.2, NumPy 2.6.0, SciPy 1.18.1, scikit-learn 1.10.0, joblib 1.6.0, SHAP 0.54.1 |
+| Tests | pytest 9.2.0, pytest-cov 7.1.0, coverage 7.18.1 |
+
+**Verified in a fresh Python environment on the existing Windows host.** A separate clean OS image was not tested. The original [UCI CSV](model_evaluation.md#optional-independent-training-and-evaluation) and the previously verified temporary reproduction outputs were available locally. No production training command ran. The full suite fitted temporary synthetic models and compared the existing independent UCI and global SHAP exports with the release.
+
+Run from the repository root in PowerShell. Use a new environment directory and supply the existing [training](model_evaluation.md#optional-independent-training-and-evaluation) and [SHAP](explainability_design.md#34-verify-in-an-isolated-registry) reproduction directories for the optional comparisons. This run used the temporary version `reproduction-fe0c567-repeat` with its `global-check` subdirectory. Without these inputs the external comparisons skip.
+
+```powershell
+python -m venv data/processed/v1-clean-c6f234e
+$python = ".\data\processed\v1-clean-c6f234e\Scripts\python.exe"
+& $python -m pip install --disable-pip-version-check --retries 1 -r requirements-dev.txt -c constraints-win-py313.txt
+& $python -m pip check
+Compare-Object (Get-Content constraints-win-py313.txt) (& $python -m pip freeze)
+& $python -m src.scripts.benchmark_prediction
+$env:UCI_REPRO_DIR = "$env:TEMP\se-gp02-b255b8ba1a244d039ef824ac8d5a04d1\reproduction-fe0c567-repeat"
+$env:SHAP_REPRO_DIR = "$env:UCI_REPRO_DIR/global-check"
+$env:COVERAGE_FILE = Join-Path $env:TEMP ("se-gp02-coverage-" + [guid]::NewGuid().ToString("N"))
+& $python -m pytest tests -q -ra --cov=src --cov-report=term --tb=short
+```
+
+### Regression coverage and defect record
+
+Statement coverage includes all of `src/`. The HTTP benchmark runs separately to avoid instrumentation overhead, so its script contributes 103 unexecuted statements to the pytest report. The UCI and global comparisons read previously generated outputs. Their percentages do not include the earlier offline reproduction commands.
+
+| Module under `src/ml/` | Statements | Missed | Coverage |
+|---|---:|---:|---:|
+| `background.py` | 65 | 15 | 77% |
+| `data_source.py` | 34 | 24 | 29% |
+| `evaluate.py` | 227 | 29 | 87% |
+| `explain.py` | 181 | 44 | 76% |
+| `global_importance.py` | 189 | 88 | 53% |
+| `performance.py` | 71 | 2 | 97% |
+| `predictor.py` | 102 | 15 | 85% |
+| `preprocessing.py` | 114 | 16 | 86% |
+| `publish.py` | 136 | 30 | 78% |
+| `risk.py` | 24 | 1 | 96% |
+| `train.py` | 147 | 31 | 79% |
+| **ML total** | **1,290** | **295** | **77.1%** |
+
+The main ML coverage gaps are live data retrieval and the offline global export path. The benchmark used the fingerprinted local CSV. A separate temporary-database smoke check also ran the publication CLI entry point and loaded the registered model through `global_importance._load_versioned_model()`, confirming its digest and 26 input columns.
+
+The initial coverage run passed 230 tests with 0 failures, 0 skips and 367 pytest warnings in 145.76 s. Repeated SQLite resource warnings exposed connections left open after transaction exit. In Python, the SQLite connection context manager commits or rolls back without closing the connection. The new `connection_scope()` closes owned handles after either outcome. The registry, publication CLI, global importance lookup, database initialization and affected tests now use that scope. Two regression cases verify closure and transaction results. Callers still own connections passed directly to `publish_model()`.
+
+The next run passed 232 tests with 0 failures, 0 skips and 9 warnings in 159.51 s. The remaining SQLite resource warning prompted an explicit close on the independent raw connection in `tests/test_final_backend.py::test_clean_database_initializes_complete_schema_and_foreign_keys`. Its schema and foreign-key assertions are unchanged.
+
+| Responsibility | Automated evidence |
+|---|---|
+| Dataset, allowlist and preprocessing | `tests/test_load_dataset.py` and `tests/test_preprocessing.py` check CSV validation, synthetic identities, leakage exclusions, numeric and binary constraints, imputation, unknown categories and stratification. |
+| Training, selection and held-out isolation | `tests/test_train.py` traces candidate fitting, validation-only selection, tie-breakers and final test access with temporary synthetic pipelines. `tests/test_evaluate.py` covers metric and report generation. The optional UCI comparison verifies both validation reports and held-out results. |
+| Publishing, immutability and checksums | `tests/test_publish.py` exercises compatibility, missing or invalid companions, rollback and rejection of existing versions. `tests/test_predictor.py` checks rejection of a changed artifact before deserialization. |
+| Prediction outputs | `tests/test_predictor.py` checks real inference, partial and fully missing features, malformed vectors and reordered class labels. `tests/test_api.py` checks persistence and failure handling. |
+| SHAP | `tests/test_background.py` and `tests/test_explainability.py` check deterministic sampling, selected-class reconstruction, mapping to original features, publication and the regenerated global ranking. |
+| Integrity and risk | `tests/test_workflow.py` and `tests/test_administration.py` cover original predictions, reviews, follow-ups, outcome-based risk, missing predictions and cohort reporting. |
+| Version and performance | `tests/test_performance.py`, `tests/test_api.py` and `tests/test_dashboard_frontend.py` check verified summaries, historical evidence, version switching and explicit unavailable states. See [model version consistency](#model-version-consistency). |
+
+**Defect found and fixed.** Before the fix, the new checksum and malformed-vector selection in `tests/test_predictor.py` had 5 passes and 2 failures (3 deselected). `predict_with_model()` converted a Boolean and a numeric string to floats before validation, allowing both malformed vectors to reach SHAP. It now checks for real numeric values and excludes Booleans before conversion. Regression cases also cover NaN, invalid sums, incorrect lengths, out-of-range values and shuffled class order. All 11 predictor tests passed on rerun.
+
 ## Model version consistency
 
 With the UCI and SHAP reproduction directories configured, `python -m pytest tests -q --disable-warnings --tb=short` passed 222 tests with 8 warnings in 135.26 seconds. After adding the generation timestamp to the history table, `python -m pytest tests/test_dashboard_frontend.py -q --disable-warnings --tb=short` passed 27 tests with 3 warnings.

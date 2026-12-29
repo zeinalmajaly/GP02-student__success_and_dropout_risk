@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from src.api import main as api_main
 from src.api.main import app
 from src.auth.security import hash_password
-from src.db.database import get_connection
+from src.db.database import connection_scope, get_connection
 from src.db.predictions import create_prediction, register_model_version
 from src.ml import predictor
 from src.ml.preprocessing import FEATURE_COLUMNS, NUMERICAL_FEATURES
@@ -29,7 +29,7 @@ def api_client(tmp_path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient
     """Run each API test against a fresh temporary database, never the demo DB."""
     monkeypatch.setenv("APP_DB_PATH", str(tmp_path / "api-test.sqlite"))
     with TestClient(app) as client:
-        with get_connection() as connection:
+        with connection_scope() as connection:
             connection.executemany(
                 "INSERT INTO users (email, full_name, password_hash, role) VALUES (?, ?, ?, ?)",
                 [
@@ -253,7 +253,7 @@ def test_model_performance_requires_registered_version_and_sign_in(api_client):
     advisor = login_headers(api_client, "advisor@example.test", "advisor-pass")
     admin = login_headers(api_client, "admin@example.test", "admin-pass")
     assert api_client.get(url, headers=advisor).status_code == 404
-    with get_connection() as connection:
+    with connection_scope() as connection:
         publish_model(MODEL_METADATA, connection)
         register_model_version(
             connection, model_version_id="wrong-version",
@@ -374,7 +374,7 @@ def test_prediction_api_runs_published_model_and_persists_real_result(
         name: 1.0 if name in NUMERICAL_FEATURES else 1
         for name in FEATURE_COLUMNS
     }
-    with get_connection() as connection:
+    with connection_scope() as connection:
         connection.execute(
             "UPDATE students SET features_json = ? WHERE student_id = ?",
             (json.dumps(features), "STU001"),
@@ -421,7 +421,7 @@ def test_model_switch_preserves_historical_reports_and_explanation(api_client, t
         if name == files[1]:
             data["generated_at"] = "2026-01-01T00:00:00+00:00"
         path.write_text(json.dumps(data), encoding="utf-8")
-    with get_connection() as connection:
+    with connection_scope() as connection:
         connection.execute("UPDATE students SET features_json = ? WHERE student_id = 'STU001'",
                            (json.dumps(dict.fromkeys(FEATURE_COLUMNS, 1)),))
         publish_model(folder / "metadata.json", connection)
@@ -431,7 +431,7 @@ def test_model_switch_preserves_historical_reports_and_explanation(api_client, t
     explanation_url = f"/predictions/{saved['prediction_id']}/explanation"
     explanation = api_client.get(explanation_url, headers=advisor).json()
     assert explanation["model_version_id"] == old
-    with get_connection() as connection:
+    with connection_scope() as connection:
         current = publish_model(MODEL_METADATA, connection)["model_version_id"]
     assert predictor._active_model()[0] == current
     for headers in (advisor, admin):
@@ -657,7 +657,7 @@ def test_explanations_are_isolated_between_students(
 
     prediction_a = save_test_prediction(factors_a)
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         prediction_b = create_prediction(
             connection,
             student_id="STU002",
@@ -737,7 +737,7 @@ def test_previous_explanation_remains_unchanged(
         }
     ]
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         new_id = create_prediction(
             connection,
             student_id="STU001",
@@ -793,7 +793,7 @@ def test_latest_explanation_matches_most_recent_prediction(
         }
     ]
 
-    with get_connection() as connection:
+    with connection_scope() as connection:
         connection.execute(
             """
             INSERT INTO predictions (

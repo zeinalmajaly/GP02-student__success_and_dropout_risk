@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from src.db.database import get_connection, initialize_database
+from src.db.database import connection_scope, initialize_database
 from src.ml import predictor, train
 from src.ml.publish import (
     DuplicateModelVersionError,
@@ -63,7 +63,7 @@ def make_metadata(tmp_path: Path, **overrides: object) -> Path:
 
 def test_successful_publish_stores_required_fields(app_db: Path, tmp_path: Path) -> None:
     metadata_path = make_metadata(tmp_path)
-    with get_connection() as connection:
+    with connection_scope() as connection:
         published = publish_model(metadata_path, connection)
         row = connection.execute(
             "SELECT * FROM model_versions WHERE model_version_id = ?",
@@ -98,13 +98,13 @@ def test_publisher_accepts_training_metadata_evaluation_metrics_shape(
         final_test_selected_model=None,
         evaluation_metrics={"final_test_selected_model": evaluation},
     )
-    with get_connection() as connection:
+    with connection_scope() as connection:
         result = publish_model(metadata_path, connection)
     assert result["macro_f1"] == pytest.approx(0.71)
 
 def test_missing_artifact_is_not_published(app_db: Path, tmp_path: Path) -> None:
     metadata_path = make_metadata(tmp_path, artifact_path=str(tmp_path / "missing.joblib"))
-    with get_connection() as connection:
+    with connection_scope() as connection:
         with pytest.raises(PublishingError, match="does not exist"):
             publish_model(metadata_path, connection)
         assert connection.execute("SELECT count(*) FROM model_versions").fetchone()[0] == 0
@@ -124,7 +124,7 @@ def test_invalid_metadata_is_not_published(
     app_db: Path, tmp_path: Path, overrides: dict[str, object], message: str
 ) -> None:
     metadata_path = make_metadata(tmp_path, **overrides)
-    with get_connection() as connection:
+    with connection_scope() as connection:
         with pytest.raises(PublishingError, match=message):
             publish_model(metadata_path, connection)
         assert connection.execute("SELECT count(*) FROM model_versions").fetchone()[0] == 0
@@ -134,7 +134,7 @@ def test_duplicate_version_is_rejected_without_overwrite(
     app_db: Path, tmp_path: Path
 ) -> None:
     metadata_path = make_metadata(tmp_path)
-    with get_connection() as connection:
+    with connection_scope() as connection:
         publish_model(metadata_path, connection)
         with pytest.raises(DuplicateModelVersionError, match="already registered"):
             publish_model(metadata_path, connection)
@@ -143,7 +143,7 @@ def test_duplicate_version_is_rejected_without_overwrite(
 
 def test_sql_failure_rolls_back_registry_insert(app_db: Path, tmp_path: Path) -> None:
     metadata_path = make_metadata(tmp_path)
-    with get_connection() as connection:
+    with connection_scope() as connection:
         connection.execute(
             """CREATE TRIGGER reject_test_model BEFORE INSERT ON model_versions
                WHEN NEW.model_version_id = 'test-model-v1.0.0'
@@ -164,7 +164,7 @@ def test_failed_preflight_preserves_active_model(app_db, tmp_path, monkeypatch, 
     companion = tmp_path / "explainability"
     info = companion / "background_metadata.json"
     background = companion / "background.joblib"
-    with get_connection() as connection:
+    with connection_scope() as connection:
         original = publish_model(SOURCE / "metadata.json", connection)
         if problem == "algorithm":
             metadata["algorithm"] = "LogisticRegression"

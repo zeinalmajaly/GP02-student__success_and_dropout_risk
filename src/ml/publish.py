@@ -16,7 +16,7 @@ import re
 import sys
 from typing import Any
 
-from src.db.database import PROJECT_ROOT, get_connection, initialize_database
+from src.db.database import PROJECT_ROOT, connection_scope, initialize_database
 from src.db.predictions import OUTCOMES, register_model_version
 from src.ml.explain import read_background
 from src.ml.predictor import predict_with_model, read_model, validate_model_metadata
@@ -200,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
         initialize_database()
-        with get_connection() as connection:
+        with connection_scope() as connection:
             result = publish_model(args.metadata, connection)
     except (PublishingError, OSError, ValueError) as error:
         print(f"Model publishing failed: {error}", file=sys.stderr)

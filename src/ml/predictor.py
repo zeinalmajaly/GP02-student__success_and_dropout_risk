@@ -4,13 +4,14 @@ from __future__ import annotations
 from functools import lru_cache
 import hashlib
 import json
+from numbers import Real
 from pathlib import Path
 from typing import Any
 
 import joblib
 import pandas as pd
 
-from src.db.database import PROJECT_ROOT, get_connection
+from src.db.database import PROJECT_ROOT, connection_scope
 from src.db.predictions import active_model_registration
 from src.ml.explain import ExplanationError, explain_prediction
 from src.ml.risk import validate_probabilities
@@ -57,7 +58,7 @@ _load_registered_model = lru_cache(maxsize=2)(read_model)
 
 def _active_model() -> tuple[str, str, str, Any]:
     try:
-        with get_connection() as connection:
+        with connection_scope() as connection:
             row = active_model_registration(connection)
     except Exception as error:
         raise ModelUnavailableError(f"Could not read the published model registry: {error}") from error
@@ -126,9 +127,11 @@ def predict_with_model(
         if (predicted not in OUTCOME_ORDER or set(classes) != set(OUTCOME_ORDER)
                 or len(classes) != len(OUTCOME_ORDER) or len(raw_probabilities) != len(classes)):
             raise ValueError("The model returned an unknown or incomplete outcome class set.")
+        if any(isinstance(value, bool) or not isinstance(value, Real) for value in raw_probabilities):
+            raise ValueError("Model probabilities must be real numeric values.")
         probabilities = {label: float(raw_probabilities[classes.index(label)]) for label in OUTCOME_ORDER}
         validate_probabilities(probabilities)
-    except (AttributeError, IndexError, TypeError, ValueError) as error:
+    except (AttributeError, IndexError, OverflowError, TypeError, ValueError) as error:
         raise ModelUnavailableError(f"The registered model returned an invalid result: {error}") from error
 
     try:
