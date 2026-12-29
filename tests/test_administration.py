@@ -453,3 +453,23 @@ def test_role_change_updates_existing_session_permissions(
 
     denied = administration_client.get(url, headers=advisor)
     assert denied.status_code == 403
+def test_unauthorized_csv_export_is_rejected(
+    administration_client: TestClient,
+) -> None:
+    """ADM-03: Prevent unauthorized access to CSV exports."""
+
+    url = "/reports/cohort/export"
+
+    unauthenticated = administration_client.get(url)
+
+    assert unauthenticated.status_code == 401
+
+    advisor = _headers(
+        administration_client, "advisor@example.test", "advisor-pass"
+    )
+
+    forbidden = administration_client.get(url, headers=advisor)
+
+    assert forbidden.status_code == 403
+    assert "text/csv" not in forbidden.headers.get("content-type", "")
+    assert "content-disposition" not in forbidden.headers
