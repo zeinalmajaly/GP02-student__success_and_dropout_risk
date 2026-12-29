@@ -548,3 +548,49 @@ def test_role_change_audit_log_accuracy(
     assert event["details"]["new_role"] == "Administrator"
     assert event["occurred_at"]
     assert event["event_id"]
+def test_filtered_csv_matches_cohort_report(
+    administration_client: TestClient,
+) -> None:
+    """ADM-06: Exported CSV must match the filtered cohort report."""
+
+    import csv
+    from io import StringIO
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    filters = {"course": "171", "risk_level": "High"}
+
+    report = administration_client.get(
+        "/reports/cohort",
+        headers=admin,
+        params=filters,
+    )
+
+    exported = administration_client.get(
+        "/reports/cohort/export",
+        headers=admin,
+        params=filters,
+    )
+
+    assert report.status_code == 200
+    assert exported.status_code == 200
+    assert exported.headers["content-type"].startswith("text/csv")
+
+    rows = list(csv.DictReader(StringIO(exported.text)))
+    items = report.json()["items"]
+
+    assert len(rows) == len(items) == report.json()["total"] == 1
+
+    row = rows[0]
+    item = items[0]
+
+    assert row["student_id"] == item["student_id"] == "STU001"
+    assert row["synthetic_name"] == item["synthetic_name"]
+    assert row["course"] == item["course"] == "171"
+    assert row["risk_level"] == item["risk_level"] == "High"
+    assert row["predicted_outcome"] == item["predicted_outcome"]
+    assert row["model_version_id"] == item["model_version_id"]
+    assert row["generated_at"] == item["generated_at"]
+    assert float(row["probability"]) == pytest.approx(item["probability"])
