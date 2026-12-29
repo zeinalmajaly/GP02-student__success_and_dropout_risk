@@ -498,3 +498,53 @@ def test_empty_cohort_report_returns_zero_results(
     assert all(value == 0 for value in report["counts"].values())
     assert all(value == 0 for value in report["risk_level_counts"].values())
     assert all(value == 0 for value in report["assessment_counts"].values())
+def test_role_change_audit_log_accuracy(
+    administration_client: TestClient,
+) -> None:
+    """ADM-05: Verify accurate audit records for role changes."""
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    advisor = _headers(
+        administration_client, "advisor@example.test", "advisor-pass"
+    )
+
+    profile = administration_client.get(
+        "/auth/me", headers=advisor
+    )
+
+    assert profile.status_code == 200
+    user_id = profile.json()["id"]
+
+    update = administration_client.patch(
+        f"/admin/users/{user_id}",
+        headers=admin,
+        json={"role": "Administrator"},
+    )
+
+    assert update.status_code == 200
+
+    audit = administration_client.get(
+        "/admin/audit-events",
+        headers=admin,
+        params={"action": "user_role_changed"},
+    )
+
+    assert audit.status_code == 200
+
+    records = audit.json()["items"]
+
+    assert len(records) == 1
+
+    event = records[0]
+
+    assert event["action"] == "user_role_changed"
+    assert event["actor_email"] == "admin@example.test"
+    assert event["target_type"] == "user"
+    assert event["target_id"] == str(user_id)
+    assert event["details"]["old_role"] == "Advisor"
+    assert event["details"]["new_role"] == "Administrator"
+    assert event["occurred_at"]
+    assert event["event_id"]
