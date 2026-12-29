@@ -473,3 +473,28 @@ def test_unauthorized_csv_export_is_rejected(
     assert forbidden.status_code == 403
     assert "text/csv" not in forbidden.headers.get("content-type", "")
     assert "content-disposition" not in forbidden.headers
+def test_empty_cohort_report_returns_zero_results(
+    administration_client: TestClient,
+) -> None:
+    """ADM-04: Unmatched course filters must return an empty report."""
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    response = administration_client.get(
+        "/reports/cohort",
+        headers=admin,
+        params={"course": "NONEXISTENT-COURSE"},
+    )
+
+    assert response.status_code == 200
+
+    report = response.json()
+
+    assert report["course"] == "NONEXISTENT-COURSE"
+    assert report["total"] == 0
+    assert report["items"] == []
+    assert all(value == 0 for value in report["counts"].values())
+    assert all(value == 0 for value in report["risk_level_counts"].values())
+    assert all(value == 0 for value in report["assessment_counts"].values())
