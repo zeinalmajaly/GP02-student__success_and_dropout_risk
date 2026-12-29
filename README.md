@@ -228,7 +228,43 @@ Both failures were resolved in the [regression run](https://github.com/zeinalmaj
 - [AI Development Log](docs/ai_development_log.md)
 - [Prediction Sequence Diagram](uml/sequences/07_request_outcome_estimate.drawio)
 - [GitHub Actions Test Results](https://github.com/zeinalmajaly/SE-GP02/actions/runs/51650236758)
-- ## v0.5.0 – Administration and Reporting Validation
+## v0.4.0 – Student Support Workflow Validation
+
+### Testing Overview
+
+Integration testing was performed to verify the student
+support workflow, prediction reviews and follow-up management.
+
+### Validation Coverage
+
+- Valid and invalid follow-up status transitions.
+- Follow-up creation, updates and history.
+- Advisor and Administrator permissions.
+- Prediction acceptance, override and dismissal.
+- Mandatory override and dismissal reasons.
+- Original prediction preservation.
+- Audit event recording.
+- Dashboard API-client and backend integration.
+
+### Running the Tests
+
+```bash
+python -m pytest tests/test_workflow.py tests/test_dashboard_frontend.py -q
+```
+
+### Testing Results
+
+The focused workflow and dashboard test execution recorded
+40 passing tests on December 28, 2026.
+
+### Supporting Documentation
+
+- [Workflow Integration Test Report](docs/v0.4.0_integration_test_report.md)
+- [Workflow Tests](tests/test_workflow.py)
+- [Dashboard Tests](tests/test_dashboard_frontend.py)
+- [Traceability Matrix](docs/traceability_matrix.md)
+
+## v0.5.0 – Administration and Reporting Validation
 
 ### Testing Overview
 
