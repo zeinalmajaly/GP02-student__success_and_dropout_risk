@@ -369,3 +369,39 @@ def test_audit_log_is_paginated_and_filters_by_target_type(
     assert response.json()["total"] == 1
     assert response.json()["total_pages"] == 1
     assert response.json()["items"][0]["action"] == "user_created"
+def test_deactivated_user_existing_session_is_rejected(
+    administration_client: TestClient,
+) -> None:
+    """ADM-01: Deactivated users must lose existing session access."""
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    advisor = _headers(
+        administration_client, "advisor@example.test", "advisor-pass"
+    )
+
+    before = administration_client.get(
+        "/auth/me", headers=advisor
+        
+    )
+
+    assert before.status_code == 200
+
+    user_id = before.json()["id"]
+
+    deactivate = administration_client.patch(
+        f"/admin/users/{user_id}",
+        headers=admin,
+        json={"is_active": False},
+    )
+
+    assert deactivate.status_code == 200
+    assert deactivate.json()["is_active"] is False
+
+    after = administration_client.get(
+        "/auth/me", headers=advisor
+    )
+
+    assert after.status_code == 401
