@@ -13,7 +13,7 @@
 | Student name | Student ID |
 |---|---|
 | Zein Al-Majali | 20230185 |
-| Randa Altaji | 20230391 |
+| Randa Taji | 20230391 |
 | Ahmed Sabri | 20230018 |
 | Nicole Ansara | 20230273 |
 
@@ -121,7 +121,7 @@ and the subsequent regression testing workflow passed.
 | Member | Main responsibility | Commits |
 |---|---|---|
 | Zein Al-Majali | Create Repository, README, requirements, project description, prompts folder and data folder and reviewing others' work| `30` |
-| Randa Altaji | Use case descriptions, use case diagram, sequence diagram, activity diagram, automated testing, API integration testing, GitHub Actions and testing documentation | `13` |
+| Randa Taji | Use case descriptions, use case diagram, sequence diagram, activity diagram, automated testing, API integration testing, GitHub Actions and testing documentation | `13` |
 | Ahmed Sabri | Architecture, C4 diagrams, class diagram, ERD, and v0.1.0 backend/database work | `19` |
 | Nicole Ansara | incremental develpoment plan and traceability matrix  | `6` |
 
