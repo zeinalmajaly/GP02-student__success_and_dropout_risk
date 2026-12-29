@@ -106,7 +106,7 @@ Taken from the Plan table in `docs/incremental_development_plan.md`.
 
 ## v0.2.0 Integration Testing and Verification
 
-**Responsible member:** Randa Altajee – Member 4
+**Responsible member:** Randa Taji – Member 4
 
 **Testing framework:** Pytest and GitHub Actions
 
@@ -159,7 +159,7 @@ The [regression run](https://github.com/zeinalmajaly/SE-GP02/actions/runs/517993
 
 ## v0.3.0 – Explainability Validation Evidence
 
-**Responsible member:** Randa Altajee – Member 4
+**Responsible member:** Randa Taji – Member 4
 
 ### Additional Integration Test Coverage
 
@@ -192,7 +192,7 @@ completed successfully.
 
 ## v0.5.0 – Administration and Reporting Validation
 
-**Responsible member:** Randa Altajee – Member 4
+**Responsible member:** Randa Taji – Member 4
 
 ### Requirements Verification
 
