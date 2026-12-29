@@ -30,7 +30,7 @@ def get_connection() -> sqlite3.Connection:
 
 
 def initialize_database() -> None:
-    """Create the v0.1 tables if they do not already exist."""
+    """Create the application tables if they do not already exist."""
     with get_connection() as connection:
         connection.executescript(
             """

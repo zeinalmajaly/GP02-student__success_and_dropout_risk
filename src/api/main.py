@@ -54,7 +54,7 @@ from src.ml.preprocessing import FEATURE_COLUMNS, OUTCOME_ORDER
 
 SESSION_HOURS = 8
 bearer_scheme = HTTPBearer(auto_error=False)
-app = FastAPI(title="AI Student Success Support API", version="0.5.0")
+app = FastAPI(title="AI Student Success Support API", version="1.0.0")
 
 
 class LoginRequest(BaseModel):
