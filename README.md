@@ -228,3 +228,68 @@ Both failures were resolved in the [regression run](https://github.com/zeinalmaj
 - [AI Development Log](docs/ai_development_log.md)
 - [Prediction Sequence Diagram](uml/sequences/07_request_outcome_estimate.drawio)
 - [GitHub Actions Test Results](https://github.com/zeinalmajaly/SE-GP02/actions/runs/51650236758)
+- ## v0.5.0 – Administration and Reporting Validation
+
+### Testing Overview
+
+Additional integration tests were implemented to verify
+user management, access restrictions, reporting accuracy,
+CSV exports and audit logging.
+
+### Additional Test Coverage
+
+| Test ID | Validation Scenario | Result |
+|---------|---------------------|--------|
+| ADM-01 | Deactivated user session rejection | Passed |
+| ADM-02 | Role change permission enforcement | Passed |
+| ADM-03 | Unauthorized CSV export prevention | Passed |
+| ADM-04 | Empty cohort report handling | Passed |
+| ADM-05 | Audit log accuracy | Passed |
+| ADM-06 | Filtered CSV consistency | Passed |
+
+### Running the Tests
+
+Install the development dependencies:
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+Run administration tests:
+
+```bash
+python -m pytest tests/test_administration.py -v
+```
+
+Run the complete test suite with coverage:
+
+```bash
+python -m pytest tests/ -v --cov=src --cov-report=term-missing
+```
+
+### Automated Testing Results
+
+| Metric | Result |
+|--------|--------|
+| Total tests | 186 |
+| Passed | 186 |
+| Failed | 0 |
+| Pass rate | 100% |
+| Overall statement coverage | 74% |
+| Administration module coverage | 93% |
+| Warnings | 307 |
+
+All six additional administration tests passed.
+Resource warnings and remaining coverage gaps are documented
+for future maintenance.
+
+### Supporting Documentation
+
+- [Administration Test Report](https://github.com/zeinalmajaly/SE-GP02/blob/main/docs/v0.5.0_administration_test_report.md)
+- [Administration Tests](tests/test_administration.py)
+- [Deployment Diagram](uml/deployment_diagram.puml)
+- [Data Flow Diagram](uml/data_flow_diagram.puml)
+- [Traceability Matrix](docs/traceability_matrix.md)
+- [AI Development Log](docs/ai_development_log.md)
+- [Automated Testing Workflow](.github/workflows/tests.yml)
+- [Successful GitHub Actions Run](https://github.com/zeinalmajaly/SE-GP02/actions/runs/52549263450)
