@@ -189,3 +189,60 @@ completed successfully.
 - [Updated Sequence Diagram](../uml/sequences/17_generate_prediction_explanation.drawio)
 - [Automated Testing Workflow](../.github/workflows/explainability-tests.yml)
 - [Successful Regression Test](https://github.com/zeinalmajaly/SE-GP02/actions/runs/51818312248)
+
+## v0.5.0 – Administration and Reporting Validation
+
+**Responsible member:** Randa Altajee – Member 4
+
+### Requirements Verification
+
+| Requirement | Description | Test References | Status |
+|-------------|-------------|-----------------|--------|
+| FR-01 | User authentication | ADM-01, ADM-03 | Passed |
+| FR-02 | Role-based access | ADM-02, ADM-03 | Passed |
+| FR-25 | Audit recording | ADM-05 | Role-change scenario passed |
+| FR-26 | View audit log | ADM-02, ADM-05 | Passed |
+| FR-27 | Cohort reports | ADM-04, ADM-06 | Passed |
+| FR-28 | CSV report export | ADM-03, ADM-06 | Passed |
+| FR-29 | User account management | ADM-01, ADM-02, ADM-05 | Passed |
+| NFR-16 | Automated testing | GitHub Actions | Passed |
+
+### Additional Integration Test Cases
+
+| Test ID | Validation Scenario | Result |
+|---------|---------------------|--------|
+| ADM-01 | Existing sessions rejected after deactivation | Passed |
+| ADM-02 | Immediate role permission updates | Passed |
+| ADM-03 | Unauthorized CSV export prevention | Passed |
+| ADM-04 | Empty cohort report handling | Passed |
+| ADM-05 | Audit log accuracy and traceability | Passed |
+| ADM-06 | Filtered CSV and report consistency | Passed |
+
+### Automated Testing Results
+
+| Metric | Result |
+|--------|--------|
+| Total tests | 186 |
+| Passed | 186 |
+| Failed | 0 |
+| Pass rate | 100% |
+| Overall statement coverage | 74% |
+| Administration module coverage | 93% |
+| Warnings | 307 |
+
+### Supporting Evidence
+
+- [Administration Tests](../tests/test_administration.py)
+- [Deployment Diagram](../uml/deployment_diagram.puml)
+- [Data Flow Diagram](../uml/data_flow_diagram.puml)
+- [Automated Testing Workflow](../.github/workflows/tests.yml)
+- [Successful GitHub Actions Run](https://github.com/zeinalmajaly/SE-GP02/actions/runs/52549263450)
+- [Administration Test Report](https://github.com/zeinalmajaly/SE-GP02/blob/main/docs/v0.5.0_administration_test_report.md)
+
+### Verification Summary
+
+All six additional administration integration tests passed.
+The complete automated test suite completed successfully.
+
+Database resource warnings and remaining coverage gaps
+are recorded for final release preparation.
