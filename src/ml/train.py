@@ -1,6 +1,6 @@
 """Train, compare, evaluate, and save an immutable student outcome artifact.
 
-Run from the repository root with ``python -m src.ml.train``. The complete
+Use a new --model-version and separate --output-dir (see docs/model_evaluation.md). The complete
 preprocessing and classifier pipeline is saved as an immutable joblib artifact
 with machine-readable metadata. Register it separately with ``src.ml.publish``.
 """
@@ -92,7 +92,7 @@ SELECTION_RULE = (
 
 
 class TrainingError(RuntimeError):
-    """Raised when data validation, training, evaluation, or publishing fails."""
+    """Raised when data validation, training, evaluation, or artifact creation fails."""
 
 
 def _sha256_file(path: Path) -> str:
@@ -286,7 +286,7 @@ def _metadata(
     }
 
 
-def train_and_publish(
+def train_and_save(
     *,
     dataset_path: Path = DEFAULT_DATASET_PATH,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
@@ -377,7 +377,6 @@ def train_and_publish(
     staging_dir = Path(
         tempfile.mkdtemp(prefix=f".{model_version_id}.", suffix=".staging", dir=output_dir)
     )
-    installed = False
     try:
         staged_artifact = staging_dir / "model.joblib"
         joblib.dump(final_pipeline, staged_artifact, compress=3)
@@ -403,15 +402,10 @@ def train_and_publish(
             raise TrainingError(
                 f"Model version already exists at {final_dir}; version directories are immutable."
             )
-        os.replace(staging_dir, final_dir)
-        installed = True
+        staging_dir.rename(final_dir)
     except TrainingError:
-        if installed and final_dir.exists():
-            shutil.rmtree(final_dir)
         raise
     except Exception as error:
-        if installed and final_dir.exists():
-            shutil.rmtree(final_dir)
         raise TrainingError(f"Model artifact creation failed: {error}") from error
     finally:
         if staging_dir.exists():
@@ -428,9 +422,13 @@ def train_and_publish(
     }
 
 
+# Retain the historical Python entry point. Only src.ml.publish changes SQLite.
+train_and_publish = train_and_save
+
+
 def _build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Train, evaluate, and publish the UCI student outcome classifier."
+        description="Train and evaluate an immutable artifact without registering it in SQLite."
     )
     parser.add_argument(
         "--input",
@@ -447,7 +445,7 @@ def _build_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--model-version",
         default=DEFAULT_MODEL_VERSION,
-        help=f"Published model version ID (default: {DEFAULT_MODEL_VERSION}).",
+        help=f"New artifact version ID (default: {DEFAULT_MODEL_VERSION}).",
     )
     return parser
 
@@ -455,13 +453,13 @@ def _build_argument_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _build_argument_parser().parse_args(argv)
     try:
-        result = train_and_publish(
+        result = train_and_save(
             dataset_path=args.input,
             output_dir=args.output_dir,
             model_version_id=args.model_version,
         )
     except (TrainingError, DatasetValidationError, PreprocessingError, OSError, ValueError) as error:
-        print(f"Training failed; no model was published: {error}", file=sys.stderr)
+        print(f"Training failed; no artifact was created: {error}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0

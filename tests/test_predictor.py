@@ -30,6 +30,13 @@ def test_no_registered_model_raises_clear_error(prediction_database: None) -> No
         predictor.predict_student(_model_features(), student_id="STU-TEST")
 
 
+def test_all_missing_allowlisted_values_rejected_before_model_lookup(prediction_database):
+    features = dict.fromkeys(FEATURE_COLUMNS)
+    features["student_id"] = "STU-TEST"
+    with pytest.raises(predictor.InvalidPredictionInputError, match="observed"):
+        predictor.predict_student(features, student_id="STU-TEST")
+
+
 def test_registered_project_artifact_returns_real_model_probabilities(prediction_database: None) -> None:
     with get_connection() as connection:
         published = publish_model(MODEL_METADATA, connection)
@@ -42,4 +49,8 @@ def test_registered_project_artifact_returns_real_model_probabilities(prediction
     assert set(result["probabilities"]) == {"Dropout", "Enrolled", "Graduate"}
     assert all(0 <= value <= 1 for value in result["probabilities"].values())
     assert sum(result["probabilities"].values()) == pytest.approx(1.0)
+    partial = dict.fromkeys(FEATURE_COLUMNS)
+    partial[FEATURE_COLUMNS[0]] = 1
+    imputed = predictor.predict_student(partial, student_id="STU-PARTIAL")
+    assert imputed["explanation_factors"]
     predictor._load_registered_model.cache_clear()

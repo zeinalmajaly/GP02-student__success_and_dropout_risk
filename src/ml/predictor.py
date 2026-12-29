@@ -31,8 +31,7 @@ def _artifact_file(raw_path: str) -> Path:
     return candidate.resolve()
 
 
-@lru_cache(maxsize=2)
-def _load_registered_model(version_id: str, artifact_path: str, expected_sha256: str) -> Any:
+def read_model(version_id: str, artifact_path: str, expected_sha256: str) -> Any:
     """Load one checksum-verified artifact registered in the application DB."""
     artifact = _artifact_file(artifact_path)
     if not artifact.is_file():
@@ -50,6 +49,9 @@ def _load_registered_model(version_id: str, artifact_path: str, expected_sha256:
     if trained_features is None or tuple(str(name) for name in trained_features) != tuple(FEATURE_COLUMNS):
         raise ModelUnavailableError(f"Registered model {version_id} has an incompatible feature schema.")
     return model
+
+
+_load_registered_model = lru_cache(maxsize=2)(read_model)
 
 
 def _active_model() -> tuple[str, str, str, Any]:
@@ -73,15 +75,7 @@ def _active_model() -> tuple[str, str, str, Any]:
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise ModelUnavailableError(f"Could not read registered model metadata at {metadata_path}: {error}") from error
-    if metadata.get("model_version_id") != version_id:
-        raise ModelUnavailableError("Registered model version does not match its metadata.")
-    expected_sha256 = metadata.get("artifact_sha256")
-    if not isinstance(expected_sha256, str) or len(expected_sha256) != 64:
-        raise ModelUnavailableError("Registered model metadata has no valid artifact checksum.")
-    if tuple(metadata.get("feature_list", ())) != tuple(FEATURE_COLUMNS):
-        raise ModelUnavailableError("Registered model metadata has an incompatible feature schema.")
-    if tuple(metadata.get("target_classes", ())) != tuple(OUTCOME_ORDER):
-        raise ModelUnavailableError("Registered model metadata has an incompatible outcome order.")
+    expected_sha256 = validate_model_metadata(metadata, version_id)
     try:
         return (
             version_id,
@@ -95,6 +89,19 @@ def _active_model() -> tuple[str, str, str, Any]:
         raise ModelUnavailableError(f"Could not load registered model {version_id}: {error}") from error
 
 
+def validate_model_metadata(metadata: dict[str, Any], version_id: str) -> str:
+    if not isinstance(metadata, dict) or metadata.get("model_version_id") != version_id:
+        raise ModelUnavailableError("Registered model version does not match its metadata.")
+    expected_sha256 = metadata.get("artifact_sha256")
+    if not isinstance(expected_sha256, str) or len(expected_sha256) != 64:
+        raise ModelUnavailableError("Registered model metadata has no valid artifact checksum.")
+    if metadata.get("feature_list") != list(FEATURE_COLUMNS):
+        raise ModelUnavailableError("Registered model metadata has an incompatible feature schema.")
+    if metadata.get("target_classes") != list(OUTCOME_ORDER):
+        raise ModelUnavailableError("Registered model metadata has an incompatible outcome order.")
+    return expected_sha256
+
+
 def predict_student(features: dict[str, Any], *, student_id: str | None = None) -> dict[str, Any]:
     """Return one versioned estimate with its matching individual explanation."""
     if not isinstance(student_id, str) or not student_id.strip():
@@ -106,12 +113,22 @@ def predict_student(features: dict[str, Any], *, student_id: str | None = None) 
     except (PreprocessingError, TypeError, ValueError) as error:
         raise InvalidPredictionInputError(str(error)) from error
 
-    version_id, artifact_path, model_sha256, model = _active_model()
+    if validated.isna().all(axis=None):
+        raise InvalidPredictionInputError("At least one model feature must have an observed value.")
+    return predict_with_model(validated, student_id, *_active_model())
+
+
+def predict_with_model(
+    validated: pd.DataFrame, student_id: str, version_id: str,
+    artifact_path: str, model_sha256: str, model: Any,
+) -> dict[str, Any]:
+    """Run the same inference and SHAP checks for a candidate or active model."""
     try:
         predicted = str(model.predict(validated)[0])
         raw_probabilities = model.predict_proba(validated)[0]
         classes = tuple(str(value) for value in model.classes_)
-        if predicted not in OUTCOME_ORDER or set(classes) != set(OUTCOME_ORDER):
+        if (predicted not in OUTCOME_ORDER or set(classes) != set(OUTCOME_ORDER)
+                or len(classes) != len(OUTCOME_ORDER) or len(raw_probabilities) != len(classes)):
             raise ValueError("The model returned an unknown or incomplete outcome class set.")
         probabilities = {label: float(raw_probabilities[classes.index(label)]) for label in OUTCOME_ORDER}
         validate_probabilities(probabilities)

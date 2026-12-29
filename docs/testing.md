@@ -1,5 +1,15 @@
 # Verification status
 
+## Member 2 release compatibility checks, 2026-12-29
+
+On `main` with changes based on `1c25522`, a new Windows x64 CPython 3.13.0 virtual environment installed `requirements-dev.txt` including the runtime requirements. `python -m pip check` found no broken dependencies. The [60 resolved packages](../constraints-win-py313.txt) include pandas 3.1.2, NumPy 2.6.0, SciPy 1.18.1, scikit-learn 1.10.0, joblib 1.6.0, SHAP 0.54.1 and pytest 9.2.0. A local pip dry run verified the constraints against both requirement files. See [release setup](../README.md#ml-release-setup).
+
+`python -m pytest tests -q --disable-warnings --tb=short` completed with **201 passed, 0 failed, 5 warnings in 111.53 seconds**. The suite includes synthetic fitted fixtures. The production model and SHAP background retained their original checksums.
+
+- FR-10 and FR-13 — `tests/test_predictor.py` rejects an all-null allowlist even with an extra identity field and exercises real inference and explanation with one observed value.
+- FR-12, FR-20 and NFR-12 — `tests/test_publish.py` covers existing-directory rejection, incompatible metadata, corrupt models, unavailable or mismatched companions, SHAP failure, preservation of the current selection and SQL rollback. A separate CLI check registered the retained version in a temporary database, rejected duplicate publication and confirmed the same active version.
+- NFR-16 and NFR-17 — this run verifies the dependency set and automated suite on Windows. It did not retrain the UCI model or measure API latency.
+
 ## v0.5.0 ML reporting
 
 **Full suite on 2026-12-28 — 177 passed, 0 failed, 4 warnings in 101.44 seconds.** This includes the 38 focused tests. The warnings concern FastAPI startup events and the deprecated HTTP 422 constant.

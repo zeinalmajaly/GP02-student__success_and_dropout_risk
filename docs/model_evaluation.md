@@ -106,15 +106,27 @@ Model outputs are decision-support estimates for human review. They are not auto
 
 ## Reproducibility
 
-From the repository root, install `requirements.txt`, ensure the local UCI CSV is at `data/raw/data.csv` (or pass `--input PATH`), then run:
+### Use the retained model
+
+Follow the [isolated installation and registration instructions](../README.md#ml-release-setup). The repository already contains `models/student-outcome-v0.2.0/`. Serving requires the saved pipeline, adjacent metadata and matched SHAP companions. It requires no training CSV or fitting.
+
+### Optional independent training and evaluation
+
+Only use these commands to run a new experiment. From the repository root, use the environment above and extract the original semicolon-delimited [UCI 697 dataset](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success) to `data/raw/data.csv`. Verify the raw bytes before training. Re-exporting the CSV can change its fingerprint. Each run uses a new version in an ignored scratch directory.
 
 ```powershell
-python -m src.ml.train --input data/raw/data.csv
-python -m src.ml.evaluate --input data/raw/data.csv --model-version student-outcome-v0.2.0
-python -m src.ml.publish --metadata models/student-outcome-v0.2.0/metadata.json
+$python = ".\.venv-release\Scripts\python.exe"
+$csv = "data/raw/data.csv"
+if ((Get-FileHash $csv -Algorithm SHA256).Hash -ne "a1b1a6531bbb93a5c7fdf0093b47172776652a4ffb12342fb79655c85b74801b") { throw "Unexpected UCI CSV" }
+$root = "data/processed/reproduction"
+$version = "reproduction-" + [guid]::NewGuid().ToString("N")
+& $python -m src.ml.train --input $csv --output-dir $root --model-version $version
+if ($LASTEXITCODE) { throw "Training failed" }
+& $python -m src.ml.evaluate --input $csv --model-root $root --model-version $version --output-dir "$root/$version/evaluation"
+if ($LASTEXITCODE) { throw "Evaluation failed" }
 ```
 
-Evaluation refuses a dataset whose SHA-256 fingerprint differs from the model metadata. The evaluation command reuses the fixed seed and split implementation, writes its outputs beneath `models/student-outcome-v0.2.0/evaluation/`, and only scores the selected artifact on test data. The publishing command separately verifies the artifact checksum and evaluation metadata before inserting into SQLite. Training uses an immutable version ID, so use a new model version for a future training run.
+Training writes a new pipeline and metadata. Evaluation checks the model and dataset digests, refits the validation candidates and scores the selected artifact on the test split. Compare split counts, class order, confusion matrix and scores against this report. Timestamps and runtime measurements vary. Neither command registers a model. Keep experimental outputs separate from the retained version. Training alone does not create the SHAP companions required for publication. Never copy another version's companions to activate an experiment.
 
 ## Published files
 

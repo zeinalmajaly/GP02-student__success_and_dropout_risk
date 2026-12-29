@@ -18,6 +18,8 @@ from typing import Any
 
 from src.db.database import PROJECT_ROOT, get_connection, initialize_database
 from src.db.predictions import OUTCOMES, register_model_version
+from src.ml.explain import read_background
+from src.ml.predictor import predict_with_model, read_model, validate_model_metadata
 
 
 DEFAULT_MODEL_VERSION = "student-outcome-v0.2.0"
@@ -136,6 +138,21 @@ def publish_model(metadata_path: str | Path, connection: Any) -> dict[str, Any]:
         not isinstance(item, str) or not item.strip() for item in limitations
     ):
         raise PublishingError("Metadata known_limitations must be a non-empty list of strings.")
+
+    # The predictor always reads metadata beside the registered artifact.
+    if metadata_file != (artifact.parent / "metadata.json").resolve():
+        raise PublishingError("Publish the metadata.json adjacent to the model artifact.")
+    try:
+        validate_model_metadata(metadata, version_id)
+        if metadata.get("algorithm") != "RandomForestClassifier":
+            raise PublishingError("SHAP requires a RandomForestClassifier.")
+        # Bypass serving caches so an earlier successful load cannot mask damaged files.
+        model = read_model(version_id, str(artifact), digest)
+        background, _ = read_background(version_id, str(artifact), digest)
+        predict_with_model(background.iloc[:1], "publication-check", version_id,
+                           str(artifact), digest, model)
+    except Exception as error:
+        raise PublishingError(f"Model compatibility check failed: {error}") from error
 
     published_at = datetime.now(timezone.utc).isoformat()
     stored_path = artifact

@@ -1,5 +1,25 @@
 # SE-GP02: AI Student Success and Dropout-Risk Support System
 
+## ML release setup
+
+Use a fresh Windows x64 PowerShell environment from the repository root. The [tested constraints](constraints-win-py313.txt) record the runtime and test packages resolved for CPython 3.13.0. The development requirements include the runtime requirements.
+
+```powershell
+py -3.13 -m venv .venv-release
+$python = ".\.venv-release\Scripts\python.exe"
+& $python -m pip install -r requirements-dev.txt -c constraints-win-py313.txt
+& $python -m pip check
+& $python -m pytest tests -q
+```
+
+For a **new application database**, set the same `APP_DB_PATH` used by the API and register the trusted, retained Random Forest once. Skip this step if already registered. This command writes to SQLite after checking inference and SHAP. It does not fit a model or change model files.
+
+```powershell
+& $python -m src.ml.publish --metadata models/student-outcome-v0.2.0/metadata.json
+```
+
+Keep the complete version directory together, including both files in `explainability/` and the saved evaluation and global results. See [optional training in a separate output directory](docs/model_evaluation.md#optional-independent-training-and-evaluation) and [publication and prediction checks](docs/ml_documentation.md#8-reproducibility-and-versioned-publishing).
+
 ## 1. Group Information
 
 | Item | Details |

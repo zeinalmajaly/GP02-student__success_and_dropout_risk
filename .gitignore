@@ -1,5 +1,6 @@
 # Python local environment and generated files
 .venv/
+.venv-release/
 __pycache__/
 *.py[cod]
 

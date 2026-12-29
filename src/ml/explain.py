@@ -46,8 +46,7 @@ def _explainability_directory(version_id: str, artifact_path: str | Path | None)
     return Path(artifact_path).expanduser().resolve().parent / "explainability"
 
 
-@lru_cache(maxsize=4)
-def _load_background(
+def read_background(
     version_id: str,
     artifact_path: str,
     model_sha256: str,
@@ -76,7 +75,12 @@ def _load_background(
         raise ExplanationError("The SHAP background artifact is missing or its checksum does not match.")
     try:
         raw_background = joblib.load(background_path)
-        validated = validate_feature_frame(pd.DataFrame(raw_background))
+        frame = pd.DataFrame(raw_background)
+        if tuple(frame.columns) != tuple(FEATURE_COLUMNS):
+            raise ValueError("Expected only the ordered allowlisted features.")
+        validated = validate_feature_frame(frame)
+        if validated.isna().all(axis=1).any():
+            raise ValueError("Background contains an entirely missing row.")
     except Exception as error:
         raise ExplanationError(f"The SHAP background artifact is invalid: {error}") from error
     if len(validated) != DEFAULT_BACKGROUND_SIZE:
@@ -87,6 +91,9 @@ def _load_background(
     if not isinstance(background_id, str) or not background_id.strip():
         raise ExplanationError("The SHAP background metadata has no background ID.")
     return validated.reset_index(drop=True), background_id
+
+
+_load_background = lru_cache(maxsize=4)(read_background)
 
 
 def _transformed_feature_mapping(preprocessor: Any) -> tuple[list[str], list[str]]:

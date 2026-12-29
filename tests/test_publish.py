@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-import sqlite3
+import shutil
 from pathlib import Path
 
 import pytest
 
 from src.db.database import get_connection, initialize_database
+from src.ml import predictor, train
 from src.ml.publish import (
     DuplicateModelVersionError,
     PublishingError,
@@ -18,6 +19,7 @@ from src.ml.publish import (
 
 
 OUTCOMES = ("Dropout", "Enrolled", "Graduate")
+SOURCE = Path(__file__).resolve().parents[1] / "models" / "student-outcome-v0.2.0"
 
 
 @pytest.fixture
@@ -30,13 +32,22 @@ def app_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def make_metadata(tmp_path: Path, **overrides: object) -> Path:
     artifact = tmp_path / "small-model.joblib"
-    artifact.write_bytes(b"test artifact bytes")
+    shutil.copyfile(SOURCE / "model.joblib", artifact)
+    companion = tmp_path / "explainability"
+    companion.mkdir()
+    shutil.copyfile(SOURCE / "explainability/background.joblib", companion / "background.joblib")
+    background = json.loads((SOURCE / "explainability/background_metadata.json").read_text())
+    background["model_version_id"] = "test-model-v1.0.0"
+    (companion / "background_metadata.json").write_text(json.dumps(background))
     evaluation = {
         "macro_f1": 0.71,
         "per_class_recall": {"Dropout": 0.7, "Enrolled": 0.6, "Graduate": 0.8},
         "confusion_matrix": [[7, 2, 1], [2, 6, 2], [1, 1, 8]],
     }
     metadata: dict[str, object] = {
+        "feature_list": background["feature_list"],
+        "target_classes": list(OUTCOMES),
+        "algorithm": "RandomForestClassifier",
         "model_version_id": "test-model-v1.0.0",
         "artifact_path": str(artifact),
         "artifact_sha256": hashlib.sha256(artifact.read_bytes()).hexdigest(),
@@ -141,3 +152,53 @@ def test_sql_failure_rolls_back_registry_insert(app_db: Path, tmp_path: Path) ->
         with pytest.raises(PublishingError, match="rolled back"):
             publish_model(metadata_path, connection)
         assert connection.execute("SELECT count(*) FROM model_versions").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("problem", [
+    "algorithm", "feature_list", "target_classes", "missing_metadata",
+    "missing_background", "checksum", "wrong_version", "invalid_model", "shap",
+])
+def test_failed_preflight_preserves_active_model(app_db, tmp_path, monkeypatch, problem):
+    path = make_metadata(tmp_path)
+    metadata = json.loads(path.read_text())
+    companion = tmp_path / "explainability"
+    info = companion / "background_metadata.json"
+    background = companion / "background.joblib"
+    with get_connection() as connection:
+        original = publish_model(SOURCE / "metadata.json", connection)
+        if problem == "algorithm":
+            metadata["algorithm"] = "LogisticRegression"
+        elif problem in ("feature_list", "target_classes"):
+            metadata[problem].reverse()
+        elif problem == "missing_metadata":
+            info.unlink()
+        elif problem == "missing_background":
+            background.unlink()
+        elif problem == "checksum":
+            background.write_bytes(b"damaged")
+        elif problem == "wrong_version":
+            data = json.loads(info.read_text())
+            data["model_version_id"] = "other"
+            info.write_text(json.dumps(data))
+        elif problem == "invalid_model":
+            Path(metadata["artifact_path"]).write_bytes(b"invalid")
+            metadata["artifact_sha256"] = hashlib.sha256(b"invalid").hexdigest()
+        elif problem == "shap":
+            def fail_explanation(**kwargs):
+                raise predictor.ExplanationError("reconstruction failed")
+            monkeypatch.setattr(predictor, "explain_prediction", fail_explanation)
+        path.write_text(json.dumps(metadata))
+        with pytest.raises(PublishingError, match="compatibility"):
+            publish_model(path, connection)
+        assert connection.execute("SELECT count(*) FROM model_versions").fetchone()[0] == 1
+    assert predictor._active_model()[0] == original["model_version_id"]
+
+
+def test_training_rejects_existing_directory_before_reading_data(tmp_path):
+    version = tmp_path / "existing"
+    version.mkdir()
+    artifact = version / "model.joblib"
+    artifact.write_bytes(b"unchanged")
+    with pytest.raises(train.TrainingError, match="immutable"):
+        train.train_and_save(dataset_path=artifact, output_dir=tmp_path, model_version_id="existing")
+    assert artifact.read_bytes() == b"unchanged"
