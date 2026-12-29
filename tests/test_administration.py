@@ -405,3 +405,51 @@ def test_deactivated_user_existing_session_is_rejected(
     )
 
     assert after.status_code == 401
+def test_role_change_updates_existing_session_permissions(
+    administration_client: TestClient,
+) -> None:
+    """ADM-02: Role changes must update existing session permissions."""
+
+    admin = _headers(
+        administration_client, "admin@example.test", "admin-pass"
+    )
+
+    advisor = _headers(
+        administration_client, "advisor@example.test", "advisor-pass"
+    )
+
+    profile = administration_client.get(
+        "/auth/me", headers=advisor
+    )
+
+    assert profile.status_code == 200
+    user_id = profile.json()["id"]
+
+    url = "/admin/audit-events"
+
+    before = administration_client.get(url, headers=advisor)
+    assert before.status_code == 403
+
+    promote = administration_client.patch(
+        f"/admin/users/{user_id}",
+        headers=admin,
+        json={"role": "Administrator"},
+    )
+
+    assert promote.status_code == 200
+    assert promote.json()["role"] == "Administrator"
+
+    allowed = administration_client.get(url, headers=advisor)
+    assert allowed.status_code == 200
+
+    demote = administration_client.patch(
+        f"/admin/users/{user_id}",
+        headers=admin,
+        json={"role": "Advisor"},
+    )
+
+    assert demote.status_code == 200
+    assert demote.json()["role"] == "Advisor"
+
+    denied = administration_client.get(url, headers=advisor)
+    assert denied.status_code == 403
