@@ -180,6 +180,70 @@ def risk_level_chart(counts: Mapping[str, int]) -> None:
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
 
 
+def model_performance_summary(summary: object) -> None:
+    """Render the saved held-out performance without implying calibration or causality."""
+    if not isinstance(summary, dict):
+        st.info("Saved model performance is unavailable.")
+        return
+    held_out = summary.get("held_out_test")
+    metrics = held_out.get("metrics") if isinstance(held_out, dict) else None
+    if not isinstance(metrics, dict):
+        st.info("Saved model performance is unavailable.")
+        return
+
+    numeric_fields = ("samples", "accuracy", "macro_f1", "weighted_f1")
+    if any(
+        field not in metrics
+        or (
+            field != "samples"
+            and (
+                not isinstance(metrics[field], (int, float))
+                or isinstance(metrics[field], bool)
+                or not isfinite(metrics[field])
+            )
+        )
+        or (field == "samples" and (isinstance(metrics[field], bool) or not isinstance(metrics[field], int)))
+        for field in numeric_fields
+    ):
+        st.info("Saved model performance is incomplete.")
+        return
+
+    st.markdown("### Saved model performance")
+    st.caption(
+        "Held-out test metrics from the published evaluation. These values describe "
+        "the documented dataset split, not prospective performance on a new cohort."
+    )
+    columns = st.columns(4)
+    columns[0].metric("Test records", f"{metrics['samples']:,}")
+    columns[1].metric("Accuracy", f"{metrics['accuracy']:.1%}")
+    columns[2].metric("Macro-F1", f"{metrics['macro_f1']:.1%}")
+    columns[3].metric("Weighted-F1", f"{metrics['weighted_f1']:.1%}")
+
+    per_class = metrics.get("per_class")
+    if isinstance(per_class, dict):
+        rows = []
+        for label in ("Dropout", "Enrolled", "Graduate"):
+            values = per_class.get(label)
+            if isinstance(values, dict):
+                rows.append({
+                    "Outcome": label,
+                    "Precision": values.get("precision"),
+                    "Recall": values.get("recall"),
+                    "F1": values.get("f1_score"),
+                    "Support": values.get("support"),
+                })
+        if rows:
+            st.markdown("#### Held-out per-class metrics")
+            st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+
+    weaknesses = summary.get("performance_weaknesses")
+    if isinstance(weaknesses, list) and weaknesses:
+        st.markdown("#### Known performance weaknesses")
+        for weakness in weaknesses:
+            if isinstance(weakness, str) and weakness.strip():
+                st.markdown(f"- {weakness}")
+
+
 def _outcome_data(counts: Mapping[str, int]) -> pd.DataFrame:
     data = pd.DataFrame(
         [{"Outcome": name, "Students": int(counts.get(name, 0))} for name in OUTCOME_COLORS]

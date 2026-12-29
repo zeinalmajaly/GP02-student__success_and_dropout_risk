@@ -15,6 +15,7 @@ from src.dashboard.components import (
     decision_support_notice,
     global_feature_importance_chart,
     kpi_cards,
+    model_performance_summary,
     outcome_bar_chart,
     outcome_chart,
     page_heading,
@@ -743,6 +744,15 @@ elif page == "Model Limitations":
         "Do not use estimates to make admission, progression, dismissal, scholarship, eligibility, "
         "or support-access decisions. Do not automatically trigger an intervention or follow-up."
     )
+
+    try:
+        performance = client.model_performance("student-outcome-v0.2.0")
+        model_performance_summary(performance)
+    except APIError as exc:
+        if exc.status_code == 401:
+            show_api_error(exc, "load model performance")
+        else:
+            st.info("Saved model performance is currently unavailable.")
 
     st.markdown("### Training data")
     source = dataset.get("source") or (metadata.get("dataset_source") if metadata else None)

@@ -10,11 +10,11 @@ from src.dashboard import api_client, components
 
 
 class FakeResponse:
-    def __init__(self, payload=None, status_code=200):
+    def __init__(self, payload=None, status_code=200, text=""):
         self.ok = status_code < 400
         self.status_code = status_code
-        self.content = b"" if status_code == 204 else b"{}"
-        self.text = ""
+        self.content = b"" if status_code == 204 else (text.encode("utf-8") if text else b"{}")
+        self.text = text
         self._payload = payload or {}
 
     def json(self):
@@ -82,6 +82,50 @@ def test_login_does_not_require_bearer_token(monkeypatch):
     result = api_client.APIClient("http://api.test").login("advisor@example.test", "secret")
     assert result["access_token"] == "new-token"
     assert "Authorization" not in request.call_args.kwargs["headers"]
+
+
+def test_v05_administration_and_performance_api_calls_use_authenticated_routes(monkeypatch):
+    calls = []
+
+    def fake_request(method, url, **kwargs):
+        calls.append((method, url, kwargs))
+        if url.endswith("/reports/cohort/export"):
+            return FakeResponse(status_code=200, text="student_id\nSTU001")
+        return FakeResponse({"ok": True})
+
+    monkeypatch.setattr(api_client.requests, "request", fake_request)
+    client = api_client.APIClient("http://api.test", token="admin-token")
+
+    client.cohort_report(course="171", risk_level="High")
+    client.export_cohort_report(course="171", risk_level="High")
+    client.create_user(
+        email="new@example.test",
+        full_name="New Advisor",
+        password="temporary-password",
+        role="Advisor",
+    )
+    client.update_user(7, role="Administrator", is_active=False)
+    client.audit_events(page=2, page_size=50, action="user_created", target_type="user")
+    client.model_performance("student-outcome-v0.2.0")
+
+    assert [call[0] for call in calls] == ["GET", "GET", "POST", "PATCH", "GET", "GET"]
+    assert calls[0][1].endswith("/reports/cohort")
+    assert calls[0][2]["params"] == {"course": "171", "risk_level": "High"}
+    assert calls[1][1].endswith("/reports/cohort/export")
+    assert calls[1][2]["params"] == {"course": "171", "risk_level": "High"}
+    assert calls[2][1].endswith("/admin/users")
+    assert calls[3][1].endswith("/admin/users/7")
+    assert calls[4][2]["params"] == {
+        "page": 2,
+        "page_size": 50,
+        "action": "user_created",
+        "target_type": "user",
+    }
+    assert calls[5][1].endswith("/models/student-outcome-v0.2.0/performance")
+    assert all(
+        call[2]["headers"]["Authorization"] == "Bearer admin-token"
+        for call in calls
+    )
 
 
 def test_review_and_follow_up_api_calls_use_authenticated_routes(monkeypatch):
@@ -338,3 +382,76 @@ def test_prediction_explanation_handles_missing_factors(monkeypatch):
     monkeypatch.setattr(components.st, "caption", Mock())
     components.prediction_explanation({"explanation_factors": []})
     assert messages == ["An explanation is not available for this prediction yet."]
+
+
+def test_model_performance_summary_renders_held_out_metrics(monkeypatch):
+    markdown = []
+    captions = []
+    columns = []
+    dataframes = []
+    monkeypatch.setattr(components.st, "markdown", markdown.append)
+    monkeypatch.setattr(components.st, "caption", captions.append)
+    monkeypatch.setattr(
+        components.st,
+        "dataframe",
+        lambda frame, **kwargs: dataframes.append((frame, kwargs)),
+    )
+
+    def make_columns(count):
+        created = [Mock() for _ in range(count)]
+        columns.extend(created)
+        return created
+
+    monkeypatch.setattr(components.st, "columns", make_columns)
+
+    components.model_performance_summary({
+        "held_out_test": {
+            "metrics": {
+                "samples": 664,
+                "accuracy": 0.756,
+                "macro_f1": 0.681,
+                "weighted_f1": 0.749,
+                "per_class": {
+                    "Dropout": {
+                        "precision": 0.781,
+                        "recall": 0.766,
+                        "f1_score": 0.774,
+                        "support": 214,
+                    },
+                    "Enrolled": {
+                        "precision": 0.464,
+                        "recall": 0.378,
+                        "f1_score": 0.417,
+                        "support": 119,
+                    },
+                    "Graduate": {
+                        "precision": 0.821,
+                        "recall": 0.885,
+                        "f1_score": 0.852,
+                        "support": 331,
+                    },
+                },
+            }
+        },
+        "performance_weaknesses": ["Enrolled has the lowest held-out recall."],
+    })
+
+    assert "### Saved model performance" in markdown
+    assert "#### Held-out per-class metrics" in markdown
+    assert "- Enrolled has the lowest held-out recall." in markdown
+    assert [column.metric.call_args.args for column in columns] == [
+        ("Test records", "664"),
+        ("Accuracy", "75.6%"),
+        ("Macro-F1", "68.1%"),
+        ("Weighted-F1", "74.9%"),
+    ]
+    assert len(dataframes) == 1
+    assert dataframes[0][0]["Outcome"].tolist() == ["Dropout", "Enrolled", "Graduate"]
+    assert captions
+
+
+def test_model_performance_summary_handles_unavailable_data(monkeypatch):
+    messages = []
+    monkeypatch.setattr(components.st, "info", messages.append)
+    components.model_performance_summary({"held_out_test": {"metrics": None}})
+    assert messages == ["Saved model performance is unavailable."]
