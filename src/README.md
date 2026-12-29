@@ -83,6 +83,21 @@ This is a read-only lookup of the latest saved prediction and does not issue ano
 }
 ```
 
+#### Model information contract for the API and dashboard
+
+Deploy the API endpoints before updating the dashboard. Both Advisor and Administrator sessions use their existing bearer token. No database migration, new model or filesystem access from the dashboard is required.
+
+| Request | Purpose |
+|---|---|
+| `GET /models/active` | Return `model_version_id` and `published_at` from the same registry selection as inference. |
+| `GET /models/{id}/metadata` | Return the verified model ID, algorithm, class order, intended use, limitations and public dataset fields. |
+| `GET /models/{id}/performance` | Return the verified evaluation for this exact registry entry. |
+| `GET /models/{id}/feature-importance` | Return the saved global explanation for this exact registry entry. |
+
+Resolve the active ID once per view. Use that ID for every associated request, even if a publication occurs during rendering. On the Model Limitations page a user can also select versions from predictions loaded in this session. Historical information uses the saved prediction's ID for every request. Individual explanations remain attached to their prediction. A different model becoming active never changes those records.
+
+The API returns 401 for unauthenticated requests, 404 for an empty registry or unknown version, and 503 for unavailable or inconsistent artifacts. The client rejects mismatched response IDs. Display the unavailable state without substituting another version's results. The production ID in the example below illustrates a specific request.
+
 #### Global feature importance for one model version
 
 ```http

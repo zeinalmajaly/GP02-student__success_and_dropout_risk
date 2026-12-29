@@ -1,12 +1,60 @@
 ﻿"""Focused tests for authenticated frontend API calls and outcome charts."""
 from __future__ import annotations
 
+from pathlib import Path
 import re
 from unittest.mock import MagicMock, Mock
 
 import pytest
 
 from src.dashboard import api_client, components
+
+
+@pytest.mark.parametrize("method", ["model_metadata", "model_performance", "global_feature_importance"])
+def test_model_client_rejects_fallback_to_another_version(monkeypatch, method):
+    client = api_client.APIClient(token="test")
+    monkeypatch.setattr(client, "_request", lambda *args: {"model_version_id": "current"})
+    with pytest.raises(api_client.APIError, match="does not match"):
+        getattr(client, method)("historical")
+
+
+def test_model_information_pins_the_selected_version(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    calls = []
+
+    def request(self, method, path):
+        calls.append(path)
+        if path == "/models/active":
+            return {"model_version_id": "current"}
+        if path == "/dashboard/outcomes":
+            return {"counts": {}, "total": 0}
+        version = path.split("/")[2]
+        if path.endswith("/metadata"):
+            return {"model_version_id": version, "known_limitations": [f"Limit for {version}"]}
+        raise api_client.APIError("Missing report", 503)
+
+    monkeypatch.setattr(api_client.APIClient, "_request", request)
+    view = AppTest.from_file(str(Path(components.__file__).with_name("app.py")), default_timeout=15)
+    view.session_state["user"] = {"role": "Advisor", "id": 1}
+    view.session_state["access_token"] = "test"
+    view.session_state["current_page"] = "Model Limitations"
+    view.session_state["prediction_history_cache"] = {"STU001": [{"model_version_id": "past"}]}
+    view.run()
+    assert not view.exception
+    assert "/models/current/performance" in calls
+    calls.clear()
+    view.selectbox[0].select("past").run()
+    assert not view.exception
+    assert "/models/past/metadata" in calls and "/models/past/performance" in calls
+    assert "/models/past/feature-importance" in calls
+    assert not any("/models/current/" in path for path in calls)
+    assert any("Limit for past" in item.value for item in view.markdown)
+    assert any("unavailable for past" in item.value for item in view.info)
+    view.session_state["current_page"] = "Dashboard"
+    view.run()
+    assert not view.exception
+    assert "/models/current/feature-importance" in calls
 
 
 class FakeResponse:
@@ -27,6 +75,8 @@ def test_all_protected_api_calls_send_bearer_token(monkeypatch):
     def fake_request(method, url, **kwargs):
         calls.append((method, url, kwargs))
         status = 204 if url.endswith("/auth/logout") else 200
+        if "/models/" in url:
+            return FakeResponse({"model_version_id": url.split("/")[-2]})
         return FakeResponse(status_code=status)
 
     monkeypatch.setattr(api_client.requests, "request", fake_request)
@@ -91,6 +141,8 @@ def test_v05_administration_and_performance_api_calls_use_authenticated_routes(m
         calls.append((method, url, kwargs))
         if url.endswith("/reports/cohort/export"):
             return FakeResponse(status_code=200, text="student_id\nSTU001")
+        if "/models/" in url:
+            return FakeResponse({"model_version_id": url.split("/")[-2]})
         return FakeResponse({"ok": True})
 
     monkeypatch.setattr(api_client.requests, "request", fake_request)

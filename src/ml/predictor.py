@@ -11,6 +11,7 @@ import joblib
 import pandas as pd
 
 from src.db.database import PROJECT_ROOT, get_connection
+from src.db.predictions import active_model_registration
 from src.ml.explain import ExplanationError, explain_prediction
 from src.ml.risk import validate_probabilities
 from src.ml.preprocessing import FEATURE_COLUMNS, OUTCOME_ORDER, PreprocessingError, validate_feature_frame
@@ -57,12 +58,7 @@ _load_registered_model = lru_cache(maxsize=2)(read_model)
 def _active_model() -> tuple[str, str, str, Any]:
     try:
         with get_connection() as connection:
-            row = connection.execute(
-                """SELECT model_version_id, artifact_path
-                   FROM model_versions
-                   ORDER BY published_at DESC, model_version_id DESC
-                   LIMIT 1"""
-            ).fetchone()
+            row = active_model_registration(connection)
     except Exception as error:
         raise ModelUnavailableError(f"Could not read the published model registry: {error}") from error
     if row is None:

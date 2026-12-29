@@ -156,17 +156,19 @@ Administrator clients use `GET /reports/cohort` and `GET /reports/cohort/export`
 
 ### v0.5.0 performance summary integration
 
-Use the [machine-readable summary](v0.5.0_model_performance.json) for offline reports. The [original evaluation report](model_evaluation.md) documents the dataset title, selection procedure and weaknesses. The display name `student-outcome` is the family prefix of `student-outcome-v0.2.0`. The reporting release number does not change the model version.
+The [offline summary](v0.5.0_model_performance.json) and [original evaluation report](model_evaluation.md) describe only `student-outcome-v0.2.0`. See the [frontend and backend contract](../src/README.md#model-information-contract-for-the-api-and-dashboard) for live reports. Inference and `GET /models/active` share `src/db/predictions.py::active_model_registration()`, ordered by publication time and then version ID, both descending.
 
 | Consumer | Interface |
 |---|---|
 | Python report generator | `src.ml.performance.load_performance_summary(model_version_id, artifact_path)` returns a JSON-compatible dictionary. Pass a trusted path to the published model.joblib. |
-| FastAPI | Signed-in Advisor or Administrator requests `GET /models/student-outcome-v0.2.0/performance`. Unknown registry ID returns 404. Unavailable, incompatible or unsupported evidence returns 503. |
+| FastAPI | Signed-in Advisor or Administrator requests `GET /models/{model_version_id}/performance`. Unknown registry ID returns 404. Unavailable, incompatible or unsupported evidence returns 503. |
 | Dashboard | Call `APIClient.model_performance(model_version_id)` using the displayed prediction's registered version. Show unavailable on failure. Never fall back to another version. |
 
-The loader verifies the artifact SHA-256 against sibling metadata and evaluation/evaluation_results.json. It checks IDs, dataset fingerprint, selected algorithm, split details, class order, matrix counts, macro-F1 and recalls before exposing the saved results. Only this documented release is supported. No estimator is deserialized. Publication and evaluation are separate operations.
+The loader verifies the artifact SHA-256 against sibling metadata and evaluation/evaluation_results.json. It checks IDs, dataset fingerprint, selected algorithm, split details, class order, matrix counts, macro-F1 and recalls before exposing the saved results. It accepts compatible registered UCI 697 Random Forest versions and derives recall comparisons from each evaluation. No estimator is deserialized. Publication and evaluation are separate operations.
 
-**Interpretation**
+The Dashboard uses the active version for global importance. Model Limitations defaults to the active version and also offers versions from prediction history loaded in the session. Selecting a historical version retrieves its limitations, performance and global importance. History, latest explanation and cohort risk use the same prediction ordering (generation time, then insertion row ID, newest first). Reviews and follow-ups leave the original outcome, probabilities, version and model-based risk intact.
+
+**Interpretation for student-outcome-v0.2.0**
 
 - `evaluation_generated_at` is the recorded UTC report timestamp. `methodology` contains the split sizes, proportions, stratification method, seed, selection rule and final fit partitions.
 - `training.metrics` is null because training scores were not recorded. The original training partition contains 3,096 records. Final fitting used 3,760 training and validation records.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 import json
+import shutil
 from pathlib import Path
 from datetime import datetime
 import pytest
@@ -395,6 +396,71 @@ def test_prediction_api_runs_published_model_and_persists_real_result(
     assert history.status_code == 200
     assert history.json()[0]["prediction_id"] == saved["prediction_id"]
     predictor._load_registered_model.cache_clear()
+
+
+def test_model_switch_preserves_historical_reports_and_explanation(api_client, tmp_path):
+    advisor = login_headers(api_client, "advisor@example.test", "advisor-pass")
+    admin = login_headers(api_client, "admin@example.test", "admin-pass")
+    assert api_client.get("/models/active").status_code == 401
+    assert api_client.get("/models/active", headers=advisor).status_code == 404
+    old = "historical-trial"
+    folder = tmp_path / old
+    shutil.copytree(MODEL_METADATA.parent, folder)
+    files = ["metadata.json", "evaluation/evaluation_results.json",
+             "explainability/background_metadata.json",
+             "explainability/results/global_feature_importance.json"]
+    for name in files:
+        path = folder / name
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["model_version_id"] = old
+        if "background_id" in data:
+            data["background_id"] = "historical-background"
+        if name == "metadata.json":
+            data["artifact_path"] = str(folder / "model.joblib")
+            data["known_limitations"] = ["Historical limitation"]
+        if name == files[1]:
+            data["generated_at"] = "2026-01-01T00:00:00+00:00"
+        path.write_text(json.dumps(data), encoding="utf-8")
+    with get_connection() as connection:
+        connection.execute("UPDATE students SET features_json = ? WHERE student_id = 'STU001'",
+                           (json.dumps(dict.fromkeys(FEATURE_COLUMNS, 1)),))
+        publish_model(folder / "metadata.json", connection)
+    assert api_client.get("/models/active", headers=advisor).json()["model_version_id"] == old
+    saved = api_client.post("/students/STU001/predictions", headers=advisor).json()
+    assert saved["model_version_id"] == old
+    explanation_url = f"/predictions/{saved['prediction_id']}/explanation"
+    explanation = api_client.get(explanation_url, headers=advisor).json()
+    assert explanation["model_version_id"] == old
+    with get_connection() as connection:
+        current = publish_model(MODEL_METADATA, connection)["model_version_id"]
+    assert predictor._active_model()[0] == current
+    for headers in (advisor, admin):
+        assert api_client.get("/models/active", headers=headers).json()["model_version_id"] == current
+        for version in (old, current):
+            for resource in ("metadata", "performance", "feature-importance"):
+                response = api_client.get(f"/models/{version}/{resource}", headers=headers)
+                assert response.status_code == 200, response.text
+                report = response.json()
+                assert report["model_version_id"] == version
+                if resource == "metadata":
+                    assert "artifact_path" not in report and "local_path" not in report["dataset"]
+                    assert ("Historical limitation" in report["known_limitations"]) == (version == old)
+                elif resource == "performance":
+                    assert report["evaluation_generated_at"].startswith("2026-01-01") == (version == old)
+                else:
+                    assert (report["background_id"] == "historical-background") == (version == old)
+    # Wrong-version reports cannot be reused even when the pipeline bytes are identical.
+    for resource, index in (("performance", 1), ("feature-importance", 3), ("metadata", 0)):
+        path = folder / files[index]
+        shutil.copyfile(MODEL_METADATA.parent / files[index], path)
+        url = f"/models/{old}/{resource}"
+        assert api_client.get(url, headers=advisor).status_code == 503
+        path.unlink()
+        assert api_client.get(url, headers=advisor).status_code == 503
+    assert api_client.get(explanation_url, headers=advisor).json() == explanation
+    history = api_client.get("/students/STU001/predictions", headers=advisor).json()
+    assert history[0]["model_version_id"] == old
+    assert api_client.get("/reports/cohort", headers=admin).json()["items"][0]["model_version_id"] == old
 
 
 def test_administrator_cannot_request_a_prediction(api_client: TestClient) -> None:

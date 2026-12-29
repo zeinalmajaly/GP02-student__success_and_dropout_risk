@@ -30,6 +30,7 @@ from src.db.database import database_connection, initialize_database
 from src.ml.risk import RISK_LEVEL_BY_OUTCOME
 from src.ml.performance import PerformanceUnavailable, load_performance_summary
 from src.db.predictions import (
+    active_model_registration,
     create_prediction,
     get_prediction_explanation,
     get_student_prediction_history,
@@ -547,6 +548,38 @@ def _registered_artifact(connection: sqlite3.Connection, model_version_id: str) 
     return _artifact_file(str(row["artifact_path"]))
 
 
+@app.get("/models/active")
+def active_model(
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> dict[str, str]:
+    row = active_model_registration(connection)
+    if row is None:
+        raise HTTPException(status_code=404, detail="No model has been published.")
+    return {"model_version_id": row["model_version_id"], "published_at": row["published_at"]}
+
+
+@app.get("/models/{model_version_id}/metadata")
+def model_metadata(
+    model_version_id: str,
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> dict[str, Any]:
+    """Expose display fields only, excluding local paths and training internals."""
+    _, metadata, _ = _verified_model_metadata(connection, model_version_id)
+    dataset = metadata.get("dataset")
+    if not isinstance(dataset, dict):
+        raise HTTPException(status_code=503, detail="Model dataset metadata is unavailable.")
+    return {
+        **{key: metadata.get(key) for key in (
+            "model_version_id", "algorithm", "class_order", "known_limitations", "intended_use",
+        )},
+        "dataset": {key: dataset.get(key) for key in (
+            "records", "source", "source_feature_count", "target_counts",
+        )},
+    }
+
+
 @app.get("/models/{model_version_id}/performance")
 def model_performance(
     model_version_id: str,
@@ -561,8 +594,9 @@ def model_performance(
         raise HTTPException(status_code=503, detail=str(error)) from error
 
 
-def _global_importance_json_path(connection: sqlite3.Connection, model_version_id: str) -> tuple[Path, str]:
-    """Resolve the result file only from the registered model artifact path."""
+def _verified_model_metadata(
+    connection: sqlite3.Connection, model_version_id: str,
+) -> tuple[Path, dict[str, Any], str]:
     artifact = _registered_artifact(connection, model_version_id)
     metadata_path = artifact.parent / "metadata.json"
     if not artifact.is_file():
@@ -572,13 +606,17 @@ def _global_importance_json_path(connection: sqlite3.Connection, model_version_i
         digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         raise HTTPException(status_code=503, detail="Registered model metadata is unavailable.") from error
-    expected_digest = metadata.get("artifact_sha256")
     if (
         not isinstance(metadata, dict)
         or metadata.get("model_version_id") != model_version_id
-        or digest.lower() != str(expected_digest).lower()
+        or digest != str(metadata.get("artifact_sha256")).lower()
     ):
         raise HTTPException(status_code=503, detail="Registered model version or checksum is incompatible.")
+    return artifact, metadata, digest
+
+
+def _global_importance_json_path(connection: sqlite3.Connection, model_version_id: str) -> tuple[Path, str]:
+    artifact, _, digest = _verified_model_metadata(connection, model_version_id)
     result_path = artifact.parent / "explainability" / "results" / "global_feature_importance.json"
     return result_path, digest
 

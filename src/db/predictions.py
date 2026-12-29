@@ -15,6 +15,14 @@ from src.ml.risk import RISK_LEVEL_BY_OUTCOME, validate_probabilities
 OUTCOMES = tuple(RISK_LEVEL_BY_OUTCOME)
 
 
+def active_model_registration(connection: sqlite3.Connection) -> sqlite3.Row | None:
+    """Resolve one registry snapshot for inference or reporting."""
+    return connection.execute(
+        """SELECT model_version_id, artifact_path, published_at FROM model_versions
+           ORDER BY published_at DESC, model_version_id DESC LIMIT 1"""
+    ).fetchone()
+
+
 def _decode_explanation_factors(serialized: str) -> list[dict[str, Any]]:
     """Decode the stored structured factors, treating invalid JSON as unavailable."""
     try:
@@ -128,7 +136,7 @@ def get_student_prediction_history(
            FROM predictions p
            LEFT JOIN prediction_reviews r ON r.prediction_id = p.prediction_id
            WHERE p.student_id = ?
-           ORDER BY p.generated_at DESC, p.prediction_id DESC""",
+           ORDER BY p.generated_at DESC, p.rowid DESC""",
         (student_id,),
     ).fetchall()
     history = []

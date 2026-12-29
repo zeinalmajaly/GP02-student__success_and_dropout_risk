@@ -105,14 +105,12 @@ def load_performance_summary(model_version_id: str, artifact_path: str | Path) -
 
 
 def _summary(version: str, digest: str, metadata: dict, report: dict) -> dict:
-    # The dataset title and interpretation below belong to this documented release.
     labels = metadata["class_order"]
     dataset = metadata["dataset"]
     split = metadata["split_strategy"]
     sizes = report["split_sizes"]
     if (
-        version != "student-outcome-v0.2.0"
-        or metadata["model_version_id"] != version or report["model_version_id"] != version
+        metadata["model_version_id"] != version or report["model_version_id"] != version
         or digest != metadata["artifact_sha256"] or digest != report["artifact_sha256"]
         or dataset["uci_dataset_id"] != 697 or dataset["sha256"] != report["dataset_sha256"]
         or labels != ["Dropout", "Enrolled", "Graduate"] or labels != report["class_order"]
@@ -132,6 +130,17 @@ def _summary(version: str, digest: str, metadata: dict, report: dict) -> dict:
     }
     test = _metrics(report["final_test_selected_model"], saved["final_test_selected_model"],
                     labels, sizes["test"])
+    weaknesses = []
+    recalls = {label: test["per_class"][label]["recall"] for label in labels}
+    if None not in recalls.values():
+        weakest = min(recalls, key=recalls.get)
+        if list(recalls.values()).count(recalls[weakest]) == 1:
+            weaknesses.append(f"{weakest} has the lowest held-out recall. Aggregate scores hide this weakness.")
+    forest = candidates["random_forest"]["per_class"]["Dropout"]["recall"]
+    baseline = candidates["logistic_regression"]["per_class"]["Dropout"]["recall"]
+    if forest is not None and baseline is not None and forest < baseline:
+        weaknesses.append("Random Forest had lower validation Dropout recall than Logistic Regression.")
+    weaknesses.append("Subgroup fairness and probability calibration were not evaluated.")
     return {
         "model_name": version.rsplit("-v", 1)[0],
         "model_version_id": version,
@@ -159,11 +168,7 @@ def _summary(version: str, digest: str, metadata: dict, report: dict) -> dict:
             "baseline_metrics": None,
             "unavailable_reason": "Only the selected model was evaluated on the held-out test set.",
         },
-        "performance_weaknesses": [
-            "Enrolled has the lowest held-out recall. Aggregate scores hide this weakness.",
-            "Random Forest had lower validation Dropout recall than Logistic Regression.",
-            "Subgroup fairness and probability calibration were not evaluated.",
-        ],
+        "performance_weaknesses": weaknesses,
         "limitations": metadata["known_limitations"],
         "intended_use": metadata["intended_use"],
     }

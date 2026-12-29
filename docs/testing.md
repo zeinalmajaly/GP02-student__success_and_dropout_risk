@@ -1,5 +1,23 @@
 # Verification status
 
+## Model version consistency
+
+With the UCI and SHAP reproduction directories configured, `python -m pytest tests -q --disable-warnings --tb=short` passed 222 tests with 8 warnings in 135.26 seconds. After adding the generation timestamp to the history table, `python -m pytest tests/test_dashboard_frontend.py -q --disable-warnings --tb=short` passed 27 tests with 3 warnings.
+
+The following checks cover FR-09, FR-16, FR-18–21, FR-27–28, FR-30 and NFR-12 on the 2026-12-29 working tree based on `72cc8f4`.
+
+| Test | Evidence |
+|---|---|
+| `tests/test_api.py::test_model_switch_preserves_historical_reports_and_explanation` | The temporary registry switches between two version IDs with identical model bytes and distinct report metadata. Both roles receive the requested version. Missing and cross-version artifacts return 503. Historical explanations, predictions and cohort rows retain their saved ID. |
+| `tests/test_dashboard_frontend.py::test_model_information_pins_the_selected_version` | Streamlit AppTest exercises the active view and a historical selection with simulated API responses. Missing historical scores and importance show unavailable. The Dashboard requests the active version. |
+| `tests/test_dashboard_frontend.py::test_model_client_rejects_fallback_to_another_version` | Metadata, performance and global importance responses with unexpected IDs are rejected. |
+| `tests/test_administration.py::test_tied_predictions_use_same_version_for_history_and_risk` | Two predictions share a timestamp. History and cohort reporting both select the later insertion. |
+| `tests/test_administration.py::test_risk_uses_original_label_and_validates_complete_vector` | Dropout maps to High, Enrolled to Medium, Graduate to Low and absent predictions to Not assessed. |
+| `tests/test_administration.py::test_latest_model_risk_ignores_reviews_and_excludes_unassessed` | Override and dismissal leave original records and model-based risk intact. Students without estimates count separately. |
+| `tests/test_workflow.py::test_follow_up_actions_preserve_prediction_class_probabilities_and_version` | Creating and updating a follow-up preserves the prediction snapshot and cohort report items, including risk. |
+
+For frontend and backend review, compare the [API contract](../src/README.md#model-information-contract-for-the-api-and-dashboard) with the running service. Load an older prediction in the Student Prediction view, then open Model Limitations and select its version. Check that the label, limitations, metrics and importance refer to the chosen version. Return to Dashboard and check the active version. Browser review remains separate from the automated checks.
+
 ## Member 2 release compatibility checks, 2026-12-29
 
 On `main` with changes based on `1c25522`, a new Windows x64 CPython 3.13.0 virtual environment installed `requirements-dev.txt` including the runtime requirements. `python -m pip check` found no broken dependencies. The [60 resolved packages](../constraints-win-py313.txt) include pandas 3.1.2, NumPy 2.6.0, SciPy 1.18.1, scikit-learn 1.10.0, joblib 1.6.0, SHAP 0.54.1 and pytest 9.2.0. A local pip dry run verified the constraints against both requirement files. See [release setup](../README.md#ml-release-setup).

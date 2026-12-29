@@ -318,6 +318,9 @@ def test_follow_up_actions_preserve_prediction_class_probabilities_and_version(
     prediction_id = _prediction_id()
     original = _prediction_snapshot(prediction_id)
 
+    admin = _headers(workflow_client, "admin@example.test", "admin-pass")
+    before = workflow_client.get("/reports/cohort", headers=admin).json()["items"]
+    assert before[0]["risk_level"] == "High"
     created = workflow_client.post(
         "/students/STU001/follow-ups",
         headers=advisor,
@@ -337,6 +340,7 @@ def test_follow_up_actions_preserve_prediction_class_probabilities_and_version(
     )
     assert updated.status_code == 200
     assert _prediction_snapshot(prediction_id) == original
+    assert workflow_client.get("/reports/cohort", headers=admin).json()["items"] == before
 
 
 @pytest.mark.parametrize(

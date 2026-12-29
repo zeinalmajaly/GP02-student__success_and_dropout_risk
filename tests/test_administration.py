@@ -13,7 +13,7 @@ from src.api.main import app
 from src.auth.security import hash_password
 from src.db.administration import summarize_cohort
 from src.db.database import get_connection
-from src.db.predictions import create_prediction, register_model_version
+from src.db.predictions import create_prediction, get_student_prediction_history, register_model_version
 from src.db.workflow import create_follow_up, record_prediction_review, update_follow_up
 from src.ml.risk import determine_risk_level
 
@@ -185,6 +185,24 @@ def test_risk_endpoints_and_invalid_values_by_label(label, level):
 def test_probability_sum_just_outside_tolerance(total):
     with pytest.raises(ValueError):
         determine_risk_level("Dropout", {"Graduate": 0.5, "Enrolled": 0, "Dropout": total - 0.5})
+
+
+def test_tied_predictions_use_same_version_for_history_and_risk(administration_client):
+    with get_connection() as connection:
+        register_model_version(connection, model_version_id="second", artifact_path="second.joblib",
+                               intended_use="Test")
+        connection.executemany(
+            """INSERT INTO predictions (prediction_id, student_id, requested_by_user_id,
+                   model_version_id, predicted_outcome, prob_dropout, prob_enrolled,
+                   prob_graduate, generated_at)
+               VALUES (?, 'STU001', 1, ?, ?, ?, 0.1, ?, '2099-01-01T00:00:00.000Z')""",
+            [("z-first", "report-test-model", "Dropout", 0.8, 0.1),
+             ("a-second", "second", "Graduate", 0.1, 0.8)],
+        )
+        latest = get_student_prediction_history(connection, "STU001")[0]
+        item = next(row for row in summarize_cohort(connection).items if row["student_id"] == "STU001")
+        assert latest["model_version_id"] == item["model_version_id"] == "second"
+        assert latest["predicted_outcome"] == "Graduate" and item["risk_level"] == "Low"
 
 
 def test_individual_and_aggregate_risk_match_with_out_of_order_history(administration_client):

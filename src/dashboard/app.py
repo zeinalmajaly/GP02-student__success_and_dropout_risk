@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from datetime import date, datetime
 import json
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -138,20 +137,18 @@ def _safe_audit_details(value: object) -> object:
     return value
 
 
-def _load_model_metadata() -> dict[str, object] | None:
-    """Read the published model metadata without loading or changing the model."""
-    metadata_path = (
-        Path(__file__).resolve().parents[2]
-        / "models"
-        / "student-outcome-v0.2.0"
-        / "metadata.json"
-    )
+def render_global_importance(client: APIClient, version: str) -> None:
+    st.caption(f"Model version: {version}")
     try:
-        with metadata_path.open("r", encoding="utf-8") as metadata_file:
-            metadata = json.load(metadata_file)
-    except (OSError, json.JSONDecodeError):
-        return None
-    return metadata if isinstance(metadata, dict) else None
+        with st.spinner("Loading global feature importance…"):
+            importance = client.global_feature_importance(version)
+        st.markdown("#### Most Influential Features")
+        global_feature_importance_chart(importance)
+    except APIError as exc:
+        if exc.status_code == 401:
+            show_api_error(exc, "load global feature importance")
+        else:
+            st.info(f"Global feature importance is unavailable for {version}.")
 
 
 def navigate_to_profile(student_id: str) -> None:
@@ -671,17 +668,12 @@ if page == "Dashboard":
             "These values show which features influence the model overall, not causes of student outcomes."
         )
         try:
-            with st.spinner("Loading global feature importance…"):
-                importance = client.global_feature_importance("student-outcome-v0.2.0")
-            model_version = importance.get("model_version_id", "Not available")
-            st.caption(f"Model version: {model_version}")
-            st.markdown("#### Most Influential Features")
-            global_feature_importance_chart(importance)
+            render_global_importance(client, client.active_model_version())
         except APIError as exc:
             if exc.status_code == 401:
                 show_api_error(exc, "load global feature importance")
             else:
-                st.info("Global feature importance is currently unavailable for this model.")
+                st.info("Global feature importance is unavailable because the active version could not be resolved.")
 
         st.markdown("### Student outcomes")
         donut_col, bar_col = st.columns(2)
@@ -703,20 +695,34 @@ elif page == "Model Limitations":
         "Predictions are decision-support information, not guaranteed outcomes or automatic "
         "decisions about students. Advisor judgment and the student's broader context remain important."
     )
-    metadata = _load_model_metadata()
-    if metadata is None:
-        st.warning(
-            "Published model metadata is unavailable in this environment. Version-specific "
-            "metadata details are not documented here."
+    try:
+        active_version = client.active_model_version()
+    except APIError as exc:
+        if exc.status_code == 401:
+            show_api_error(exc, "load the active model")
+        st.warning("Active model information is unavailable. No version has been selected.")
+        st.stop()
+    history_versions = {
+        item["model_version_id"]
+        for records in st.session_state.get("prediction_history_cache", {}).values()
+        for item in records if item.get("model_version_id") and item["model_version_id"] != active_version
+    }
+    model_version = active_version
+    if history_versions:
+        model_version = st.selectbox(
+            "Model information for", [active_version, *sorted(history_versions)],
+            format_func=lambda v: f"{v} (active)" if v == active_version else f"{v} (history)",
         )
-        model_version = "Not documented in available metadata"
-        algorithm = "Not documented in available metadata"
-        dataset = {}
-    else:
-        model_version = metadata.get("model_version_id", "Not documented")
-        algorithm = metadata.get("algorithm", "Not documented")
-        dataset_value = metadata.get("dataset")
-        dataset = dataset_value if isinstance(dataset_value, dict) else {}
+    st.caption("Active model" if model_version == active_version else "Historical model from prediction history")
+    try:
+        metadata = client.model_metadata(model_version)
+    except APIError as exc:
+        if exc.status_code == 401:
+            show_api_error(exc, "load model metadata")
+        st.warning(f"Model metadata and limitations are unavailable for {model_version}.")
+        st.stop()
+    algorithm = metadata.get("algorithm") or "Not documented"
+    dataset = metadata.get("dataset") or {}
 
     version_col, algorithm_col, data_col = st.columns(3)
     version_col.metric("Model version", str(model_version))
@@ -746,13 +752,17 @@ elif page == "Model Limitations":
     )
 
     try:
-        performance = client.model_performance("student-outcome-v0.2.0")
+        performance = client.model_performance(model_version)
         model_performance_summary(performance)
     except APIError as exc:
         if exc.status_code == 401:
             show_api_error(exc, "load model performance")
         else:
-            st.info("Saved model performance is currently unavailable.")
+            st.info(f"Saved performance is unavailable for {model_version}.")
+
+    if model_version != active_version:
+        st.markdown("### Global Feature Importance")
+        render_global_importance(client, model_version)
 
     st.markdown("### Training data")
     source = dataset.get("source") or (metadata.get("dataset_source") if metadata else None)
@@ -791,8 +801,8 @@ elif page == "Model Limitations":
     else:
         st.info("Known limitations are not documented in the available model metadata.")
     st.warning(
-        "The project documentation reports no prospective validation or deployment monitoring. "
-        "Performance on future cohorts is therefore not established."
+        "Held-out scores alone cannot establish performance on future cohorts. "
+        "Check for prospective validation and monitoring evidence for this version."
     )
 
     st.markdown("### Potential sources of bias")
@@ -803,8 +813,8 @@ elif page == "Model Limitations":
         "the model is fair."
     )
     st.warning(
-        "The evaluation does not include a subgroup fairness audit. Differences in errors across "
-        "groups are not documented. Do not infer ability, motivation, or protected characteristics from a score."
+        "Overall scores cannot establish fairness across groups. "
+        "Do not infer ability, motivation, or protected characteristics from a score."
     )
 
     st.markdown("### Prediction uncertainty")
@@ -823,6 +833,7 @@ elif page == "Model Limitations":
         {"Original predicted outcome": "Dropout", "Displayed risk level": "High"},
         {"Original predicted outcome": "Enrolled", "Displayed risk level": "Medium"},
         {"Original predicted outcome": "Graduate", "Displayed risk level": "Low"},
+        {"Original predicted outcome": "No prediction", "Displayed risk level": "Not assessed"},
     ]
     st.dataframe(pd.DataFrame(risk_rows), hide_index=True, use_container_width=True)
     st.write(
@@ -843,7 +854,7 @@ elif page == "Model Limitations":
         "a reason, or dismiss with a reason. The original prediction remains unchanged, and a "
         "human review does not turn the estimate into an observed outcome."
     )
-    st.caption("Source: project model metadata and `docs/v0.5.0_model_limitations.md`.")
+    st.caption(f"Model information from registered version {model_version}.")
 elif page == "User Management":
     if st.session_state.user.get("role") != "Administrator":
         st.error("User management is available to Administrators only.")
@@ -1554,6 +1565,8 @@ elif page == "Student Prediction":
                 history_rows.append({
                     "": row_number,
                     "Student ID": f"{student_id} - {student_name}",
+                    "Model version": prediction.get("model_version_id") or "Unavailable",
+                    "Generated": prediction.get("generated_at") or "Unavailable",
                     "Original model prediction": outcome if isinstance(outcome, str) and outcome.strip() else "Not available",
                     "Review action": review_action,
                     "Human-reviewed outcome": (
@@ -1562,10 +1575,7 @@ elif page == "Student Prediction":
                         else "—"
                     ),
                 })
-            history_frame = pd.DataFrame(
-                history_rows,
-                columns=["", "Student ID", "Original model prediction", "Review action", "Human-reviewed outcome"],
-            )
+            history_frame = pd.DataFrame(history_rows)
             history_style = (
                 history_frame.style
                 .set_table_styles([
