@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - test/integration-validation-v01
+      - test/administration-reporting-v05
       - main
   pull_request:
     branches:
