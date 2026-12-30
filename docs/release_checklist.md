@@ -30,6 +30,6 @@ In the second terminal run the dashboard. Open http://127.0.0.1:8501 and verify 
 - [x] Run the clean setup on Windows and retain the output. The fresh demo imported 99 records, registered the model, and browser follow-up lifecycle, Administrator report, CSV prepare/download, audit filter, user creation and model-information review were exercised.
 - [x] Resolve the code [open findings](release_review.md): immediate review selector insertion, 122/200 grade display, latest-predicted-outcome filtering and retained API base behavior are implemented and tested. Team scope confirmation and genuine human reviews remain the remaining approval item.
 - [ ] After changes, rerun `python -m pytest tests -q -rs --cov=src --cov-report=term-missing` in the environment. Save results with the commit ID.
-- [ ] Get team review of the README, author aliases, final report, contribution counts and AI disclosures. Review the generated `docs/se_report_group_02.pdf`.
+- [ ] Get team review of the README, author aliases, final report, contribution counts and AI disclosures. Review `docs/report.md` and the styled Member 2 PDF `docs/member2_ml_v1.0.0.pdf`.
 - [x] Verify the final commit in GitHub Actions. Automated Tests run 55 completed successfully for commit `af646c0`.
 - [ ] Record genuine human team approval and release-owner agreement before tagging the exact final commit v1.0.0.
