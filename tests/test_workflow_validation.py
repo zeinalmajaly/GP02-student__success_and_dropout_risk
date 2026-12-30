@@ -1,4 +1,4 @@
-"""Member 4 validation tests for the v0.4.0 workflow and session security."""
+"""Tests for follow-up workflows and session security."""
 
 import pytest
 

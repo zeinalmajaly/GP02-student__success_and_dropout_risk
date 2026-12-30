@@ -1,0 +1,33 @@
+@startuml
+title Follow-up Action - State Diagram (v0.4.0)
+
+hide empty description
+skinparam shadowing false
+skinparam defaultFontName Arial
+
+state "Open" as Open
+state "In progress" as InProgress
+state "Resolved" as Resolved
+state "Closed" as Closed
+
+[*] --> Open : Advisor creates follow-up\n/ save history, audit
+Open --> InProgress : change status\n/ save history, audit
+InProgress --> Resolved : change status\n/ save history, audit
+Resolved --> Closed : change status\n/ save history, audit
+Closed --> [*]
+
+Open --> Open : add note / audit
+InProgress --> InProgress : add note / audit
+Resolved --> Resolved : add note / audit
+
+note right of Closed
+  Final state.
+  No notes or status changes allowed.
+end note
+
+note bottom of Open
+  Only an Advisor can create or update a follow-up.
+  Skipping a state or moving backwards is rejected
+  (HTTP 422) and nothing is saved.
+end note
+@enduml

@@ -66,6 +66,7 @@ The proposed system components and their communication are described in [docs/ar
 | [Explainability components](uml/explainability_component.drawio) | Editable v0.3.0 component diagram for SHAP, model/background versioning, API and persistence. |
 | [Class diagram](uml/class_diagram.drawio) | Main domain classes and their relationships. |
 | [Entity Relationship Diagram (ERD)](uml/erd.drawio) | Proposed database entities, keys, and relationships. |
+| [Follow-up state diagram](uml/rendered/follow_up_state_diagram.png) | Allowed status changes and when an Advisor can add notes. [Editable source](uml/follow_up_state_diagram.puml). |
 | [Activity diagram](uml/rendered/activity_diagram.png) | Workflows such as generating predictions and recording support actions. [Editable source](uml/activity_diagram.puml). |
 
 Other UML diagrams are maintained separately from the C4 draw.io diagrams.
