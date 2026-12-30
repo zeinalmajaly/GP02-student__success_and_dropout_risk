@@ -31,4 +31,5 @@ In the second terminal run the dashboard. Open http://127.0.0.1:8501 and verify 
 - [x] Resolve the code [open findings](release_review.md): immediate review selector insertion, 122/200 grade display, latest-predicted-outcome filtering and retained API base behavior are implemented and tested. Team scope confirmation and genuine human reviews remain the remaining approval item.
 - [ ] After changes, rerun `python -m pytest tests -q -rs --cov=src --cov-report=term-missing` in the environment. Save results with the commit ID.
 - [ ] Get team review of the README, author aliases, final report, contribution counts and AI disclosures. Review the generated `docs/se_report_group_02.pdf`.
-- [ ] Verify the final commit in GitHub Actions. Agree on the release owner before tagging that exact commit v1.0.0.
+- [x] Verify the final commit in GitHub Actions. Automated Tests run 55 completed successfully for commit `af646c0`.
+- [ ] Record genuine human team approval and release-owner agreement before tagging the exact final commit v1.0.0.

@@ -8,6 +8,8 @@ The [report chapter](report.md) summarizes the release evidence for `student-out
 
 **Final local run after release-finding fixes:** 267 passed, 2 skipped, 8 warnings on 2026-12-30. The skips require separately supplied UCI reproduction and regenerated SHAP export directories. A separate clean-environment run verified dependency installation, sample import, model publication and browser/API workflows.
 
+**GitHub CI:** Automated Tests run 55 completed successfully for commit `af646c0`.
+
 Run on 2026-12-29 on `main` based on `c6f234e` with the predictor fix and regression tests in this working tree. The benchmark ran separately from pytest and coverage collection.
 
 **Final full suite (NFR-16)** — 232 collected, 232 passed, 0 failed, 0 errors, 0 skipped, 8 warnings in 265.42 seconds. Both optional reproduction comparisons ran. Statement coverage was 63% across `src/` (2,476 of 3,902 statements) and 77.1% in `src/ml/` (995 of 1,290). The eight warnings were one Starlette TestClient HTTPX deprecation, two FastAPI startup-event deprecations, two HTTP 422 constant deprecations and three scikit-learn Logistic Regression `C` future warnings from synthetic training. No SQLite resource warnings remained. The approved training parameters were unchanged.
