@@ -29,12 +29,60 @@ def apply_theme() -> None:
             --inactive: #edf1f5;
             --on-inactive: #405267;
             --focus: #4386c6;
+            --content-border: #d7e0e9;
+            --card-shadow: 0 5px 18px rgba(23, 44, 74, .06);
         }
+
+        .stApp { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+        [data-testid="stAppViewContainer"] .main .block-container {
+            max-width: 1480px;
+            padding: 1.7rem clamp(1rem, 2.8vw, 2.6rem) 3rem;
+        }
+        .stMain h1, .stMain h2, .stMain h3, .stMain h4 {
+            letter-spacing: -.02em;
+            line-height: 1.25;
+            margin-top: 1.35rem;
+            margin-bottom: .65rem;
+        }
+        .stMain h2 { font-size: 1.45rem; }
+        .stMain h3 { font-size: 1.18rem; }
+        .stMain h4 { font-size: 1rem; }
+        .stMain p, .stMain li { line-height: 1.55; }
 
         /* Native fields and popovers keep their own Streamlit theme. */
         [data-testid="stSidebar"] {
             background: var(--nav-surface);
             border-right: 1px solid #233c5e;
+        }
+        [data-testid="stSidebar"] > div:first-child { padding-top: 1.2rem; }
+        [data-testid="stSidebar"] [data-testid="stButton"] button {
+            justify-content: flex-start;
+            text-align: left;
+            padding-left: .9rem;
+            font-weight: 600;
+            background: rgba(255,255,255,.055);
+            border-color: rgba(255,255,255,.12);
+        }
+        [data-testid="stSidebar"] [data-testid="stButton"] button:hover {
+            background: rgba(255,255,255,.14);
+            border-color: rgba(255,255,255,.2);
+        }
+        [data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"] {
+            background: var(--highlight);
+            color: var(--on-highlight);
+            border-color: var(--highlight);
+        }
+        [data-testid="stSidebar"] [data-testid="stButton"] button[kind="primary"]:hover {
+            background: var(--highlight-hover);
+            color: var(--on-highlight);
+        }
+        [data-testid="stSidebar"] h3 {
+            color: rgba(255,255,255,.72);
+            font-size: .72rem;
+            font-weight: 750;
+            letter-spacing: .12em;
+            margin: 1rem 0 .35rem;
+            text-transform: uppercase;
         }
         [data-testid="stSidebar"] :is(h2, [data-testid="stCaptionContainer"],
             [data-testid="stWidgetLabel"], [data-testid="stMarkdownContainer"] strong,
@@ -50,6 +98,8 @@ def apply_theme() -> None:
             border: 1px solid var(--action);
             border-radius: 9px;
             min-height: 2.55rem;
+            font-weight: 650;
+            transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
         }
         :is(.stButton, .stFormSubmitButton) button:enabled:hover {
             background: var(--action-hover);
@@ -77,6 +127,11 @@ def apply_theme() -> None:
             outline: 3px solid var(--focus);
             outline-offset: 2px;
         }
+        :is(input, textarea, [role="combobox"], [data-baseweb="select"]):focus-visible,
+        [data-testid="stDownloadButton"] button:focus-visible {
+            outline: 3px solid var(--focus);
+            outline-offset: 2px;
+        }
         :is(input, textarea)::placeholder { color: currentColor; opacity: .8; }
         .stMain :is([data-testid="stCaptionContainer"], [data-testid="stMetricLabel"],
             [data-testid="stAlert"] [data-testid="stMarkdownContainer"]) {
@@ -85,17 +140,53 @@ def apply_theme() -> None:
 
         .dashboard-kicker { font-size: .78rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
         .dashboard-title { font-size: 2rem; font-weight: 750; margin: .15rem 0 .35rem; }
-        .dashboard-subtitle { margin-bottom: 1.5rem; }
+        .dashboard-subtitle { color: inherit; line-height: 1.55; margin-bottom: 1.5rem; max-width: 72rem; }
 
-        .metric-card { border: 1px solid color-mix(in srgb, currentColor 24%, transparent); border-radius: 14px; padding: 1.05rem 1.15rem; min-height: 118px; box-shadow: 0 3px 12px #172c4a0a; }
-        .metric-label { font-size: .84rem; }
-        .metric-value { font-size: 1.7rem; font-weight: 750; margin-top: .3rem; }
-        .metric-detail { font-size: .82rem; font-weight: 600; margin-top: .15rem; }
+        .metric-card { border: 1px solid rgba(82,102,125,.22); border: 1px solid color-mix(in srgb, currentColor 24%, transparent); border-radius: 14px; padding: 1.05rem 1.15rem; min-height: 118px; box-shadow: var(--card-shadow); }
+        .metric-label { font-size: .84rem; font-weight: 600; line-height: 1.35; }
+        .metric-value { font-size: 1.7rem; font-weight: 750; line-height: 1.2; margin-top: .45rem; }
+        .metric-detail { font-size: .8rem; font-weight: 600; line-height: 1.35; margin-top: .25rem; }
+
+        [data-testid="stForm"] {
+            background: rgba(127, 148, 170, .045);
+            border: 1px solid var(--content-border);
+            border-radius: 14px;
+            padding: 1rem 1.1rem .75rem;
+        }
+        [data-testid="stExpander"] {
+            border: 1px solid var(--content-border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        [data-testid="stAlert"] { border-radius: 11px; }
+        [data-testid="stDataFrame"] {
+            border: 1px solid var(--content-border);
+            border-radius: 11px;
+            overflow: hidden;
+        }
+        [data-testid="stPlotlyChart"] { max-width: 100%; min-width: 0; }
+        [data-testid="stHorizontalBlock"] { gap: clamp(.65rem, 1.5vw, 1.35rem); }
+        [data-testid="stMetric"] { min-width: 0; }
+        [data-testid="stMetricLabel"] { line-height: 1.35; }
+        [data-testid="stMetricValue"] { overflow-wrap: anywhere; }
 
         .login-brand { text-align: center; font-size: 1.65rem; font-weight: 750; letter-spacing: -.02em; margin-bottom: .25rem; }
         .login-caption { text-align: center; margin-bottom: 1.4rem; }
 
-        div[data-testid="stForm"] { border: 0; }
+        @media (max-width: 850px) {
+            [data-testid="stAppViewContainer"] .main .block-container {
+                padding: 1.15rem 1rem 2rem;
+            }
+            .dashboard-title { font-size: 1.7rem; }
+            .dashboard-subtitle { margin-bottom: 1.1rem; }
+            .metric-card { min-height: 104px; padding: .85rem .9rem; }
+            .metric-value { font-size: 1.45rem; }
+        }
+        @media (max-width: 520px) {
+            .dashboard-title { font-size: 1.5rem; }
+            .login-brand { font-size: 1.35rem; }
+            [data-testid="stForm"] { padding: .8rem .75rem .6rem; }
+        }
 
         </style>""",
         unsafe_allow_html=True,
@@ -175,7 +266,7 @@ def risk_level_chart(counts: Mapping[str, int]) -> None:
         height=360,
         autosize=True,
     )
-    fig.update_yaxes(rangemode="tozero")
+    fig.update_yaxes(rangemode="tozero", automargin=True)
     _apply_chart_contrast(fig)
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
 
@@ -294,6 +385,7 @@ def outcome_chart(counts: Mapping[str, int]) -> None:
         title="Student Outcome Distribution",
         showlegend=True,
         legend_title_text="Outcome",
+        legend=dict(orientation="h", x=.5, xanchor="center", y=-.08, yanchor="top"),
         margin=dict(t=55, b=10, l=10, r=10),
         height=360,
         autosize=True,
@@ -330,7 +422,7 @@ def outcome_bar_chart(counts: Mapping[str, int]) -> None:
         height=360,
         autosize=True,
     )
-    fig.update_yaxes(rangemode="tozero")
+    fig.update_yaxes(rangemode="tozero", automargin=True)
     _apply_chart_contrast(fig)
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
 
@@ -383,15 +475,16 @@ def global_feature_importance_chart(result: Mapping[str, Any]) -> None:
         showlegend=False,
         xaxis_title="Overall Model Importance (average contribution score)",
         yaxis_title=None,
-        margin=dict(t=55, b=45, l=270, r=90),
+        margin=dict(t=55, b=55, l=24, r=42),
         height=max(420, 35 * len(features) + 100),
     )
     fig.update_yaxes(
         categoryorder="array",
         categoryarray=list(reversed(data["Feature"].tolist())),
         tickfont=dict(size=11),
+        automargin=True,
     )
-    fig.update_xaxes(rangemode="tozero")
+    fig.update_xaxes(rangemode="tozero", automargin=True)
     _apply_chart_contrast(fig)
     st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
 
@@ -453,7 +546,7 @@ def prediction_result(prediction: Mapping[str, Any], chart_instance: str = "main
                 showlegend=False,
                 xaxis_title=None,
                 yaxis_title="Probability",
-                yaxis=dict(range=[0, 1], tickformat=".0%"),
+                yaxis=dict(range=[0, 1.14], tickformat=".0%", automargin=True),
                 margin=dict(t=50, b=10, l=10, r=10),
                 height=280,
             )
@@ -526,6 +619,45 @@ def prediction_review_summary(prediction: Mapping[str, Any]) -> None:
     st.write(reason.strip() if isinstance(reason, str) and reason.strip() else "No reason recorded.")
     st.markdown(f"**Review timestamp:** {reviewed_at}")
 
+
+def prediction_review_option_label(prediction: Mapping[str, Any]) -> str:
+    """Build a human-readable selector label while keeping the ID out of sight."""
+    student_id = prediction.get("student_id")
+    student_label = (
+        student_id.strip()
+        if isinstance(student_id, str) and student_id.strip()
+        else "Student ID unavailable"
+    )
+    outcome = prediction.get("predicted_outcome")
+    outcome_label = (
+        outcome.strip()
+        if isinstance(outcome, str) and outcome.strip()
+        else "Outcome unavailable"
+    )
+
+    generated_at = prediction.get("generated_at")
+    generated_label = "Not available"
+    if isinstance(generated_at, str) and generated_at.strip():
+        try:
+            parsed = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+            if parsed.tzinfo is not None:
+                parsed = parsed.astimezone()
+            generated_label = parsed.strftime("%d %b %Y, %H:%M %Z").strip()
+        except ValueError:
+            generated_label = generated_at
+
+    review = prediction.get("review")
+    if not isinstance(review, Mapping):
+        review_status = "Pending"
+    else:
+        action = review.get("action")
+        review_status = (
+            action
+            if isinstance(action, str) and action in {"Accepted", "Overridden", "Dismissed"}
+            else "Review unavailable"
+        )
+    return f"{student_label} · {outcome_label} · {generated_label} · {review_status}"
+
 def prediction_explanation(prediction: Mapping[str, Any]) -> None:
     """Render the saved SHAP factors returned with a prediction."""
     predicted_outcome = prediction.get("predicted_outcome")
@@ -593,12 +725,12 @@ def prediction_explanation(prediction: Mapping[str, Any]) -> None:
                 contribution_col.metric("SHAP Contribution", f"{contribution:+.4f}")
                 if contribution > 0:
                     direction_col.success(
-                        f"â†‘ Raises the chance of {predicted_outcome} ({percentage_points:+.2f} percentage points)"
+                        f"\u2191 Raises the chance of {predicted_outcome} ({percentage_points:+.2f} percentage points)"
                     )
                 elif contribution < 0:
                     direction_col.error(
-                        f"â†“ Lowers the chance of {predicted_outcome} ({percentage_points:+.2f} percentage points)"
+                        f"\u2193 Lowers the chance of {predicted_outcome} ({percentage_points:+.2f} percentage points)"
                     )
                 else:
-                    direction_col.info("â†’ No change")
+                    direction_col.info("\u2192 No change")
 

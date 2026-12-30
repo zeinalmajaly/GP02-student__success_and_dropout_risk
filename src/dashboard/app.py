@@ -20,6 +20,7 @@ from src.dashboard.components import (
     page_heading,
     prediction_explanation,
     prediction_review_summary,
+    prediction_review_option_label,
     prediction_result,
     risk_level_chart,
 )
@@ -35,6 +36,8 @@ if "user" not in st.session_state:
     st.session_state.user = None
 if "prediction_student_id" not in st.session_state:
     st.session_state.prediction_student_id = None
+if "prediction_students_current_page" not in st.session_state:
+    st.session_state.prediction_students_current_page = 1
 if "selected_student_id" not in st.session_state:
     st.session_state.selected_student_id = None
 if "students_current_page" not in st.session_state:
@@ -159,6 +162,17 @@ def navigate_to_profile(student_id: str) -> None:
 def navigate_to_students() -> None:
     st.session_state.selected_student_id = None
     st.session_state.current_page = "Student List"
+    st.session_state.pop("student_profile_choice", None)
+
+
+def navigate_to_student_prediction(student_id: str) -> None:
+    """Open the integrated prediction and follow-up workflow for a profile."""
+    st.session_state.prediction_student_id = student_id
+    st.session_state.prediction_student_search = student_id
+    st.session_state.prediction_student_search_input = student_id
+    st.session_state.prediction_students_current_page = 1
+    st.session_state.prediction_student_selector = student_id
+    st.session_state.current_page = "Student Prediction"
 
 
 def available_courses(client: APIClient) -> list[str]:
@@ -225,11 +239,8 @@ def render_prediction_review(client: APIClient, history: list[dict[str, object]]
     selected_id = st.selectbox(
         "Prediction to review",
         [item["prediction_id"] for item in valid_history],
-        format_func=lambda value: next(
-            f"{value} - original model prediction: "
-            f"{next_item.get('predicted_outcome', 'Unavailable')}"
-            for next_item in valid_history
-            if next_item.get("prediction_id") == value
+        format_func=lambda value: prediction_review_option_label(
+            next(item for item in valid_history if item.get("prediction_id") == value)
         ),
         key="prediction_review_selector",
     )
@@ -264,12 +275,13 @@ def render_prediction_review(client: APIClient, history: list[dict[str, object]]
             return
         st.session_state[lock_key] = True
         try:
-            if action == "Accepted":
-                client.accept_prediction(selected_id)
-            elif action == "Overridden":
-                client.override_prediction(selected_id, outcome or "", reason or "")
-            else:
-                client.dismiss_prediction(selected_id, reason or "")
+            with st.spinner("Saving Advisor review…"):
+                if action == "Accepted":
+                    client.accept_prediction(selected_id)
+                elif action == "Overridden":
+                    client.override_prediction(selected_id, outcome or "", reason or "")
+                else:
+                    client.dismiss_prediction(selected_id, reason or "")
             st.session_state[lock_key] = False
             st.session_state[feedback_key] = {
                 "level": "success",
@@ -370,7 +382,8 @@ def render_follow_up_workflow(
     """Display follow-up history and expose the Advisor create action."""
     st.markdown("### Advisor Follow-Ups")
     try:
-        follow_ups = client.student_follow_up_history(student_id)
+        with st.spinner("Loading follow-up history…"):
+            follow_ups = client.student_follow_up_history(student_id)
     except APIError as exc:
         show_api_error(exc, "load this student's follow-up history")
         follow_ups = []
@@ -459,11 +472,12 @@ def render_follow_up_workflow(
                             st.error("Add a note or select the available next status.")
                         else:
                             try:
-                                client.update_follow_up(
-                                    action_id,
-                                    note=clean_note or None,
-                                    status=selected_status,
-                                )
+                                with st.spinner("Saving follow-up update…"):
+                                    client.update_follow_up(
+                                        action_id,
+                                        note=clean_note or None,
+                                        status=selected_status,
+                                    )
                                 st.session_state[notice_key] = "Follow-up updated successfully."
                                 st.rerun()
                             except APIError as exc:
@@ -530,14 +544,15 @@ def render_follow_up_workflow(
                 st.error("Select an assignee before creating the follow-up.")
             else:
                 try:
-                    client.create_follow_up(
-                        student_id,
-                        assignee_user_id=assignee_id,
-                        action_type=action_type.strip(),
-                        note=note.strip(),
-                        due_date=due_date.isoformat(),
-                        prediction_id=prediction_id,
-                    )
+                    with st.spinner("Creating follow-up…"):
+                        client.create_follow_up(
+                            student_id,
+                            assignee_user_id=assignee_id,
+                            action_type=action_type.strip(),
+                            note=note.strip(),
+                            due_date=due_date.isoformat(),
+                            prediction_id=prediction_id,
+                        )
                     st.session_state[notice_key] = "Follow-up created successfully."
                     st.rerun()
                 except APIError as exc:
@@ -545,6 +560,14 @@ def render_follow_up_workflow(
 
 def change_student_page(delta: int) -> None:
     st.session_state.students_current_page = max(1, st.session_state.students_current_page + delta)
+    st.session_state.pop("student_profile_choice", None)
+
+
+def change_prediction_student_page(delta: int) -> None:
+    st.session_state.prediction_students_current_page = max(
+        1, st.session_state.prediction_students_current_page + delta
+    )
+    st.session_state.pop("prediction_student_selector", None)
 
 
 def change_audit_page(delta: int) -> None:
@@ -619,33 +642,60 @@ with st.sidebar:
     st.caption(st.session_state.user.get("role", "Staff"))
     st.divider()
 
-    if st.button("Dashboard", key="nav_dashboard", use_container_width=True):
+    st.markdown("### Workspace")
+    if st.button(
+        "Dashboard", key="nav_dashboard", use_container_width=True,
+        type="primary" if st.session_state.get("current_page", "Dashboard") == "Dashboard" else "secondary",
+    ):
         st.session_state.current_page = "Dashboard"
 
-    if st.button("Model Limitations", key="nav_model_limitations", use_container_width=True):
+    if st.button(
+        "Model Information", key="nav_model_limitations", use_container_width=True,
+        type="primary" if st.session_state.get("current_page") == "Model Limitations" else "secondary",
+    ):
         st.session_state.current_page = "Model Limitations"
 
-    if st.button("Student List", key="nav_students", use_container_width=True):
+    if st.button(
+        "Student Records", key="nav_students", use_container_width=True,
+        type="primary" if st.session_state.get("current_page") in {"Student List", "Student Profile"} else "secondary",
+    ):
         st.session_state.current_page = "Student List"
 
-    if st.button("Student Prediction", key="nav_prediction", use_container_width=True):
+    if st.button(
+        "Predictions & Follow-Ups", key="nav_prediction", use_container_width=True,
+        type="primary" if st.session_state.get("current_page") == "Student Prediction" else "secondary",
+    ):
         st.session_state.current_page = "Student Prediction"
 
     if st.session_state.user.get("role") == "Administrator":
-        if st.button("User Management", key="nav_user_management", use_container_width=True):
+        st.markdown("### Administration")
+        if st.button(
+            "User Management", key="nav_user_management", use_container_width=True,
+            type="primary" if st.session_state.get("current_page") == "User Management" else "secondary",
+        ):
             st.session_state.current_page = "User Management"
-        if st.button("Audit Logs", key="nav_audit_logs", use_container_width=True):
+        if st.button(
+            "Audit Log", key="nav_audit_logs", use_container_width=True,
+            type="primary" if st.session_state.get("current_page") == "Audit Logs" else "secondary",
+        ):
             st.session_state.current_page = "Audit Logs"
-        if st.button("Cohort Reports", key="nav_cohort_reports", use_container_width=True):
+        if st.button(
+            "Cohort Reports", key="nav_cohort_reports", use_container_width=True,
+            type="primary" if st.session_state.get("current_page") == "Cohort Reports" else "secondary",
+        ):
             st.session_state.current_page = "Cohort Reports"
 
     if st.session_state.selected_student_id:
-        if st.button("Student Profile", key="nav_profile", use_container_width=True):
+        if st.button(
+            "Current Student Profile", key="nav_profile", use_container_width=True,
+            type="primary" if st.session_state.get("current_page") == "Student Profile" else "secondary",
+        ):
             st.session_state.current_page = "Student Profile"
 
     page = st.session_state.get("current_page", "Dashboard")
 
-    if st.button("Logout", use_container_width=True):
+    st.divider()
+    if st.button("Sign out", key="nav_sign_out", use_container_width=True):
         sign_out()
 
 client = APIClient(st.session_state.api_base_url, st.session_state.access_token)
@@ -696,7 +746,8 @@ elif page == "Model Limitations":
         "decisions about students. Advisor judgment and the student's broader context remain important."
     )
     try:
-        active_version = client.active_model_version()
+        with st.spinner("Loading model information…"):
+            active_version = client.active_model_version()
     except APIError as exc:
         if exc.status_code == 401:
             show_api_error(exc, "load the active model")
@@ -715,7 +766,8 @@ elif page == "Model Limitations":
         )
     st.caption("Active model" if model_version == active_version else "Historical model from prediction history")
     try:
-        metadata = client.model_metadata(model_version)
+        with st.spinner("Loading model metadata…"):
+            metadata = client.model_metadata(model_version)
     except APIError as exc:
         if exc.status_code == 401:
             show_api_error(exc, "load model metadata")
@@ -752,7 +804,8 @@ elif page == "Model Limitations":
     )
 
     try:
-        performance = client.model_performance(model_version)
+        with st.spinner("Loading saved model performance…"):
+            performance = client.model_performance(model_version)
         model_performance_summary(performance)
     except APIError as exc:
         if exc.status_code == 401:
@@ -864,15 +917,8 @@ elif page == "User Management":
             "Create staff accounts and update supported role or account-status settings.",
             "ADMINISTRATION",
         )
-        st.info(
-            "The current API has no user-list or search endpoint. Existing users cannot be displayed "
-            "or selected by name/email here; account updates require a known user ID."
-        )
-        st.caption(
-            "A future listing contract could be GET /admin/users?page=1&page_size=50&search=… "
-            "returning {items: [{id, full_name, email, role, is_active}], page, page_size, total, "
-            "total_pages}. The current PATCH contract only updates role/is_active; editing name or "
-            "email would require those optional request fields and a ManagedUserView response."
+        st.warning(
+            "The API does not provide an account directory. To update an existing account, enter its user ID."
         )
 
         st.markdown("### Create a user")
@@ -903,12 +949,13 @@ elif page == "User Management":
                 st.error("The password must contain at least 8 characters.")
             else:
                 try:
-                    created = client.create_user(
-                        email=clean_email,
-                        full_name=clean_name,
-                        password=new_password,
-                        role=new_role,
-                    )
+                    with st.spinner("Creating user account…"):
+                        created = client.create_user(
+                            email=clean_email,
+                            full_name=clean_name,
+                            password=new_password,
+                            role=new_role,
+                        )
                     st.success("User account created successfully.")
                     st.dataframe(
                         pd.DataFrame(
@@ -926,10 +973,9 @@ elif page == "User Management":
                 except APIError as exc:
                     show_admin_api_error(exc, "create the user account")
 
-        st.markdown("### Update a known user")
+        st.markdown("### Update an account")
         st.caption(
-            "The existing PATCH endpoint supports role and active status only. It does not support "
-            "editing a user's name, email, or password."
+            "Role and active status can be changed. Name, email and password edits are not supported here."
         )
         with st.form("update_managed_user", clear_on_submit=True):
             user_id_value = st.number_input(
@@ -963,9 +1009,10 @@ elif page == "User Management":
                 st.error("You cannot deactivate your own Administrator account.")
             else:
                 try:
-                    updated = client.update_user(
-                        int(user_id_value), role=update_role, is_active=update_active
-                    )
+                    with st.spinner("Saving account changes…"):
+                        updated = client.update_user(
+                            int(user_id_value), role=update_role, is_active=update_active
+                        )
                     if updated.get("id") == st.session_state.user.get("id"):
                         st.session_state.user["role"] = updated.get(
                             "role", st.session_state.user.get("role")
@@ -996,8 +1043,7 @@ elif page == "Audit Logs":
             "ADMINISTRATION",
         )
         st.caption(
-            "The API supports exact action and target-type filters. User and date-range filters "
-            "are not available in the current audit endpoint."
+            "Filter by the exact action or target type recorded in the audit event."
         )
         saved_audit_filters = st.session_state.applied_audit_filters
         with st.form("audit_log_filters"):
@@ -1281,11 +1327,18 @@ elif page == "Student List":
             course_options = ["All courses", *course_choices]
             saved_course = saved_filters["course"]
             course_index = course_options.index(saved_course) if saved_course in course_options else 0
-            course_value = st.selectbox("Course", course_options, index=course_index, key="student_course_input")
+            course_filter_col, outcome_filter_col = st.columns(2)
+            with course_filter_col:
+                course_value = st.selectbox(
+                    "Course", course_options, index=course_index, key="student_course_input"
+                )
             outcome_options = ["All", "Dropout", "Enrolled", "Graduate"]
             saved_outcome = saved_filters["outcome"]
             outcome_index = outcome_options.index(saved_outcome) if saved_outcome in outcome_options else 0
-            outcome_value = st.selectbox("Outcome", outcome_options, index=outcome_index, key="student_outcome_input")
+            with outcome_filter_col:
+                outcome_value = st.selectbox(
+                    "Actual outcome", outcome_options, index=outcome_index, key="student_outcome_input"
+                )
             filters_submitted = st.form_submit_button("Apply filters", type="primary")
         if filters_submitted:
             st.session_state.applied_student_filters = {
@@ -1294,6 +1347,7 @@ elif page == "Student List":
                 "outcome": None if outcome_value == "All" else outcome_value,
             }
             st.session_state.students_current_page = 1
+            st.session_state.pop("student_profile_choice", None)
 
         filters = st.session_state.applied_student_filters
         with st.spinner("Loading matching student records…"):
@@ -1314,22 +1368,38 @@ elif page == "Student List":
         if not items:
             st.info("No students match these filters. Try changing the search text or filters.")
         else:
-            header = st.columns([1.2, 2.2, 1.4, 1.2, 1.2])
-            for column, label in zip(header, ["Student ID", "Student Name", "Course", "Outcome", "Profile"]):
-                column.markdown(f"**{label}**")
-            st.divider()
-            for item in items:
-                row = st.columns([1.2, 2.2, 1.4, 1.2, 1.2])
-                row[0].write(item.get("student_id", ""))
-                row[1].write(item.get("synthetic_name", ""))
-                row[2].write(item.get("course") or "—")
-                row[3].write(item.get("outcome") or "—")
-                row[4].button(
-                    "View Profile",
-                    key=f"view_profile_{item['student_id']}",
+            student_frame = pd.DataFrame(items).rename(
+                columns={
+                    "student_id": "Student ID",
+                    "synthetic_name": "Student name",
+                    "course": "Course",
+                    "outcome": "Actual outcome",
+                }
+            )
+            st.dataframe(
+                student_frame[["Student ID", "Student name", "Course", "Actual outcome"]],
+                use_container_width=True,
+                hide_index=True,
+            )
+            student_labels = {
+                item["student_id"]: f"{item['student_id']} · {item.get('synthetic_name') or 'Name unavailable'}"
+                for item in items
+            }
+            open_col, _ = st.columns([2, 3])
+            with open_col:
+                profile_choice = st.selectbox(
+                    "Open a student profile",
+                    [None, *student_labels],
+                    format_func=lambda value: "Choose a student" if value is None else student_labels[value],
+                    key="student_profile_choice",
+                )
+                st.button(
+                    "Open selected profile",
+                    key="open_selected_profile",
+                    type="primary",
+                    disabled=profile_choice is None,
                     on_click=navigate_to_profile,
-                    args=(item["student_id"],),
-                    use_container_width=True,
+                    args=(profile_choice,) if profile_choice is not None else (),
                 )
 
         previous_col, page_col, next_col = st.columns([1, 2, 1])
@@ -1409,6 +1479,17 @@ elif page == "Student Profile":
                 ],
                 features,
             )
+            st.markdown("### Predictions and follow-ups")
+            st.caption(
+                "Open this student's saved predictions, explanations and Advisor follow-up history."
+            )
+            st.button(
+                "Open predictions and follow-ups",
+                key=f"profile_prediction_{student_id}",
+                type="primary",
+                on_click=navigate_to_student_prediction,
+                args=(student_id,),
+            )
         except APIError as exc:
             show_api_error(exc, "load this student profile")
 elif page == "Student Prediction":
@@ -1423,23 +1504,67 @@ elif page == "Student Prediction":
         "Advisors should consider individual circumstances and other relevant information."
     )
     try:
-        with st.spinner("Loading student records..."):
-            prediction_students = client.list_students(page=1, page_size=100)
-            prediction_items = list(prediction_students.get("items", []))
-            for course_page in range(2, int(prediction_students.get("total_pages", 0)) + 1):
-                prediction_items.extend(client.list_students(page=course_page, page_size=100).get("items", []))
+        if "prediction_student_search" not in st.session_state:
+            st.session_state.prediction_student_search = ""
+        with st.form("prediction_student_search_form"):
+            search_student = st.text_input(
+                "Find a student by ID or name",
+                value=st.session_state.prediction_student_search,
+                placeholder="e.g. STU0001 or Student 0001",
+                key="prediction_student_search_input",
+            )
+            search_submitted = st.form_submit_button("Search students", type="primary")
+        if search_submitted:
+            st.session_state.prediction_student_search = search_student.strip()
+            st.session_state.prediction_students_current_page = 1
+            st.session_state.pop("prediction_student_selector", None)
+
+        with st.spinner("Loading matching student records..."):
+            prediction_students = client.list_students(
+                page=st.session_state.prediction_students_current_page,
+                page_size=50,
+                search=st.session_state.prediction_student_search or None,
+            )
+        prediction_items = prediction_students.get("items", [])
 
         student_by_id = {item["student_id"]: item for item in prediction_items if item.get("student_id")}
         student_ids = list(student_by_id)
+        prediction_page = int(prediction_students.get("page", 1))
+        prediction_total_pages = int(prediction_students.get("total_pages", 0))
+        st.session_state.prediction_students_current_page = prediction_page
+        selected_student_id = None
+        previous_prediction_page, prediction_page_label, next_prediction_page = st.columns([1, 2, 1])
+        previous_prediction_page.button(
+            "← Previous students",
+            disabled=prediction_page <= 1,
+            key="prediction_previous_students",
+            on_click=change_prediction_student_page,
+            args=(-1,),
+            use_container_width=True,
+        )
+        prediction_page_label.markdown(
+            f"<div style='text-align:center;padding:.5rem'>Student results page {prediction_page} of "
+            f"{max(prediction_total_pages, 1)}</div>",
+            unsafe_allow_html=True,
+        )
+        next_prediction_page.button(
+            "Next students →",
+            disabled=prediction_page >= prediction_total_pages,
+            key="prediction_next_students",
+            on_click=change_prediction_student_page,
+            args=(1,),
+            use_container_width=True,
+        )
         if not student_ids:
-            st.info("No student records are available for prediction.")
+            st.session_state.prediction_student_id = None
+            st.info("No students match this search. Try a student ID or name.")
         else:
             selected_student_id = st.selectbox(
                 "Student ID",
                 [None, *student_ids],
                 index=0,
                 format_func=lambda value: (
-                    "All Students" if value is None else
+                    "Choose a student" if value is None else
                     f"{value} - {student_by_id[value].get('synthetic_name', 'Name not available')}"
                 ),
                 key="prediction_student_selector",
@@ -1487,6 +1612,9 @@ elif page == "Student Prediction":
                     latest_prediction = None
                     if st.session_state.user.get("role") == "Advisor":
                         if st.button("Generate Prediction", key="request_student_prediction", type="primary", use_container_width=True):
+                            # Remove the prior result before starting a new request so a
+                            # failed request cannot leave an old estimate looking current.
+                            st.session_state.pop("latest_prediction", None)
                             try:
                                 with st.spinner("Generating prediction with the evaluated model..."):
                                     latest_prediction = client.request_student_prediction(selected_student_id)
@@ -1586,7 +1714,7 @@ elif page == "Student Prediction":
                 ])
                 .hide(axis="index")
             )
-            st.table(history_style)
+            st.dataframe(history_style, use_container_width=True)
         else:
             if selected_student_id is not None:
                 st.info("No saved predictions are available for this student yet.")

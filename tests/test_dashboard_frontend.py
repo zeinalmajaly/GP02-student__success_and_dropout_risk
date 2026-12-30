@@ -57,6 +57,113 @@ def test_model_information_pins_the_selected_version(monkeypatch):
     assert "/models/current/feature-importance" in calls
 
 
+def test_failed_prediction_request_does_not_leave_old_result_as_current(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    calls = []
+
+    def request(self, method, path, **kwargs):
+        calls.append((method, path))
+        if path == "/students":
+            return {
+                "items": [{"student_id": "STU001", "synthetic_name": "Student 1", "course": "171"}],
+                "page": 1,
+                "total_pages": 1,
+                "total": 1,
+            }
+        if path == "/students/STU001/predictions":
+            return []
+        if path == "/students/STU001":
+            return {"student_id": "STU001", "synthetic_name": "Student 1", "course": "171", "features": {}}
+        if path == "/students/STU001/follow-ups":
+            return []
+        if method == "POST" and path == "/students/STU001/predictions":
+            raise api_client.APIError("Model unavailable", 503)
+        raise AssertionError(f"Unexpected API request: {method} {path}")
+
+    monkeypatch.setattr(api_client.APIClient, "_request", request)
+    view = AppTest.from_file(str(Path(components.__file__).with_name("app.py")), default_timeout=15)
+    view.session_state["user"] = {"role": "Advisor", "id": 1, "full_name": "Advisor"}
+    view.session_state["access_token"] = "test"
+    view.session_state["current_page"] = "Student Prediction"
+    view.session_state["prediction_student_selector"] = "STU001"
+    view.session_state["latest_prediction"] = {
+        "student_id": "STU001",
+        "prediction_id": "old-prediction",
+        "predicted_outcome": "Graduate",
+        "probabilities": {"Dropout": 0.1, "Enrolled": 0.2, "Graduate": 0.7},
+    }
+
+    view.run()
+    assert not view.exception
+    view.button(key="request_student_prediction").click().run()
+
+    assert not view.exception
+    assert "latest_prediction" not in view.session_state
+    assert ("POST", "/students/STU001/predictions") in calls
+
+
+def test_prediction_page_handles_empty_student_search_results(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    def request(self, method, path, **kwargs):
+        if path == "/students":
+            return {"items": [], "page": 1, "page_size": 50, "total": 0, "total_pages": 0}
+        raise AssertionError(f"Unexpected API request: {method} {path}")
+
+    monkeypatch.setattr(api_client.APIClient, "_request", request)
+    view = AppTest.from_file(str(Path(components.__file__).with_name("app.py")), default_timeout=15)
+    view.session_state["user"] = {"role": "Advisor", "id": 1, "full_name": "Advisor"}
+    view.session_state["access_token"] = "test"
+    view.session_state["current_page"] = "Student Prediction"
+    view.session_state["prediction_student_selector"] = "STU001"
+
+    view.run()
+
+    assert not view.exception
+    assert view.session_state["prediction_student_id"] is None
+    assert any("No students match this search" in item.value for item in view.info)
+
+
+def test_student_profile_shortcut_opens_selected_prediction_workflow(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    def request(self, method, path, **kwargs):
+        if path == "/students/STU001":
+            return {
+                "student_id": "STU001",
+                "synthetic_name": "Student 1",
+                "course": "171",
+                "outcome": "Enrolled",
+                "features": {},
+            }
+        if path == "/students":
+            return {
+                "items": [{"student_id": "STU001", "synthetic_name": "Student 1", "course": "171"}],
+                "page": 1,
+                "total_pages": 1,
+                "total": 1,
+            }
+        if path in {"/students/STU001/predictions", "/students/STU001/follow-ups"}:
+            return []
+        raise AssertionError(f"Unexpected API request: {method} {path}")
+
+    monkeypatch.setattr(api_client.APIClient, "_request", request)
+    view = AppTest.from_file(str(Path(components.__file__).with_name("app.py")), default_timeout=15)
+    view.session_state["user"] = {"role": "Advisor", "id": 1, "full_name": "Advisor"}
+    view.session_state["access_token"] = "test"
+    view.session_state["current_page"] = "Student Profile"
+    view.session_state["selected_student_id"] = "STU001"
+    view.run()
+
+    assert not view.exception
+    view.button(key="profile_prediction_STU001").click().run()
+
+    assert not view.exception
+    assert view.session_state["current_page"] == "Student Prediction"
+    assert view.session_state["prediction_student_selector"] == "STU001"
+
+
 class FakeResponse:
     def __init__(self, payload=None, status_code=200, text=""):
         self.ok = status_code < 400
@@ -305,6 +412,146 @@ def test_prediction_review_summary_marks_dismissed_outcome_unassigned(monkeypatc
     assert "**Reviewed outcome:** None - no reviewed outcome was assigned" in headings
     assert rendered == ["Insufficient evidence"]
 
+
+@pytest.mark.parametrize("status", ["Pending", "Accepted", "Overridden", "Dismissed"])
+def test_prediction_review_option_label_uses_student_context_and_review_status(status):
+    prediction_id = "fd0a842f-c056-4517-8be0-3351c8098c6b"
+    review = None if status == "Pending" else {"action": status}
+
+    label = components.prediction_review_option_label({
+        "prediction_id": prediction_id,
+        "student_id": "STU0001",
+        "predicted_outcome": "Dropout",
+        "generated_at": "2026-12-27T12:34:00Z",
+        "review": review,
+    })
+
+    assert prediction_id not in label
+    assert "STU0001" in label
+    assert "Dropout" in label
+    assert "27 Dec 2026" in label
+    assert status in label
+
+
+def test_prediction_review_option_label_does_not_invent_missing_student_or_time():
+    label = components.prediction_review_option_label({
+        "prediction_id": "prediction-internal-id",
+        "predicted_outcome": "Graduate",
+        "review": None,
+    })
+
+    assert "Student ID unavailable" in label
+    assert "Not available" in label
+    assert "prediction-internal-id" not in label
+
+
+def test_prediction_review_dropdown_uses_readable_context_and_keeps_uuid_value(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    prediction_id = "fd0a842f-c056-4517-8be0-3351c8098c6b"
+
+    def request(self, method, path, **kwargs):
+        if path == "/students":
+            return {"items": [{"student_id": "STU0001", "synthetic_name": "Student One", "course": "171"}], "page": 1, "total_pages": 1}
+        if path == "/students/STU0001/predictions":
+            return [{
+                "prediction_id": prediction_id,
+                "student_id": "STU0001",
+                "predicted_outcome": "Dropout",
+                "probabilities": {"Dropout": 0.7, "Enrolled": 0.2, "Graduate": 0.1},
+                "generated_at": "2026-12-27T12:34:00Z",
+                "review": None,
+                "explanation_factors": [],
+            }]
+        if path == "/students/STU0001":
+            return {"student_id": "STU0001", "synthetic_name": "Student One", "course": "171", "features": {}}
+        if path == "/students/STU0001/follow-ups":
+            return []
+        raise AssertionError(f"Unexpected API request: {method} {path}")
+
+    monkeypatch.setattr(api_client.APIClient, "_request", request)
+    view = AppTest.from_file(str(Path(components.__file__).with_name("app.py")), default_timeout=15)
+    view.session_state["user"] = {"role": "Advisor", "id": 1, "full_name": "Advisor"}
+    view.session_state["access_token"] = "test"
+    view.session_state["current_page"] = "Student Prediction"
+    view.session_state["prediction_student_selector"] = "STU0001"
+    view.run()
+
+    assert not view.exception
+    selector = view.selectbox(key="prediction_review_selector")
+    visible_label = selector.format_func(selector.value)
+    assert selector.value == prediction_id
+    assert prediction_id not in visible_label
+    assert "STU0001" in visible_label
+    assert "Dropout" in visible_label
+    assert "27 Dec 2026" in visible_label
+    assert "Pending" in visible_label
+    assert any("ORIGINAL MODEL PREDICTION" in item.value for item in view.caption)
+    assert any("Review status: Pending" in item.value for item in view.info)
+
+
+@pytest.mark.parametrize("action", ["accept", "override", "dismiss"])
+def test_prediction_review_actions_keep_uuid_for_api_requests(monkeypatch, action):
+    from streamlit.testing.v1 import AppTest
+
+    prediction_id = "fd0a842f-c056-4517-8be0-3351c8098c6b"
+    calls = []
+
+    def request(self, method, path, **kwargs):
+        calls.append((method, path, kwargs))
+        if path == "/students":
+            return {"items": [{"student_id": "STU0001", "synthetic_name": "Student One", "course": "171"}], "page": 1, "total_pages": 1}
+        if path == "/students/STU0001/predictions":
+            return [{
+                "prediction_id": prediction_id,
+                "student_id": "STU0001",
+                "predicted_outcome": "Dropout",
+                "probabilities": {"Dropout": 0.7, "Enrolled": 0.2, "Graduate": 0.1},
+                "generated_at": "2026-12-27T12:34:00Z",
+                "review": None,
+                "explanation_factors": [],
+            }]
+        if path == "/students/STU0001":
+            return {"student_id": "STU0001", "synthetic_name": "Student One", "course": "171", "features": {}}
+        if path == "/students/STU0001/follow-ups":
+            return []
+        if method == "POST" and path.startswith(f"/predictions/{prediction_id}/"):
+            return {"ok": True}
+        raise AssertionError(f"Unexpected API request: {method} {path}")
+
+    monkeypatch.setattr(api_client.APIClient, "_request", request)
+    view = AppTest.from_file(str(Path(components.__file__).with_name("app.py")), default_timeout=15)
+    view.session_state["user"] = {"role": "Advisor", "id": 1, "full_name": "Advisor"}
+    view.session_state["access_token"] = "test"
+    view.session_state["current_page"] = "Student Prediction"
+    view.session_state["prediction_student_selector"] = "STU0001"
+    if action == "override":
+        view.session_state[f"review_reason_{prediction_id}"] = "Reviewed course history"
+        view.session_state[f"review_outcome_{prediction_id}"] = "Graduate"
+    elif action == "dismiss":
+        view.session_state[f"dismiss_reason_{prediction_id}"] = "Insufficient recent information"
+    view.run()
+
+    if action == "accept":
+        view.button(key=f"accept_prediction_{prediction_id}").click().run()
+        expected_path = f"/predictions/{prediction_id}/accept"
+        expected_payload = None
+    elif action == "override":
+        view.button(key=f"review_override_submit_{prediction_id}").click().run()
+        expected_path = f"/predictions/{prediction_id}/override"
+        expected_payload = {"override_outcome": "Graduate", "reason": "Reviewed course history"}
+    else:
+        view.button(key=f"review_dismiss_submit_{prediction_id}").click().run()
+        expected_path = f"/predictions/{prediction_id}/dismiss"
+        expected_payload = {"reason": "Insufficient recent information"}
+
+    assert not view.exception
+    review_call = next(call for call in calls if call[1] == expected_path)
+    assert review_call[0] == "POST"
+    if expected_payload is not None:
+        assert review_call[2]["json"] == expected_payload
+    assert any("ORIGINAL MODEL PREDICTION" in item.value for item in view.caption)
+
 def _contrast_ratio(first, second):
     def luminance(color):
         channels = [value / 255 for value in bytes.fromhex(color.lstrip("#"))]
@@ -424,6 +671,9 @@ def test_prediction_explanation_uses_plain_language_groups_and_sorted_factors(mo
     assert any(column.caption.call_args.args[0].startswith("Feature Value:") for column in columns if column.caption.called)
     assert any(column.success.called for column in columns)
     assert any(column.error.called for column in columns)
+    assert any("↑ Raises the chance of predicted outcome" in column.success.call_args.args[0] for column in columns if column.success.called)
+    assert any("↓ Lowers the chance of predicted outcome" in column.error.call_args.args[0] for column in columns if column.error.called)
+    assert any(column.info.call_args.args[0] == "→ No change" for column in columns if column.info.called)
     assert not infos
 
 
