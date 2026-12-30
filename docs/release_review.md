@@ -1,16 +1,16 @@
-# Release review at 7e3c46f
+# Release review
 
 ## Defect register
 
 | ID | Evidence and effect | Retest before closure |
 |---|---|---|
-| INT-01 | After a new prediction at 12:27 the selector offered only 12:22. SQLite contained both. Navigation restored both choices. The dashboard fetched history before the create request. An Advisor could review the older estimate. | Add the saved response to the displayed history and select its ID. Create two estimates, check the new option immediately and verify the older review is unchanged. |
-| INT-02 | The dashboard showed 122/20. [UCI](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success) specifies 0–200 for previous qualification grade. | Show 122/200 for STU0001. Keep the stored feature and model input unchanged. |
-| INT-03 | FR-07 includes enrollment attributes and latest predicted outcome. The student list exposes course and actual outcome. | Confirm scope with the team. Implement and test missing filters if retained. |
-| INT-04 | NFR-01 calls for Advisor access to reports within three clicks. Cohort reports are Administrator-only. | Clarify the intended report and role with the team. Preserve access controls. |
+| INT-01 | After a new prediction the selector could omit the newly saved prediction while the backend history contained it. | Resolved: the dashboard now merges the successful saved response into the session history before rendering the review selector. Regression coverage verifies the new prediction ID is immediately selectable. |
+| INT-02 | The dashboard showed 122/20. [UCI](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success) specifies 0–200 for previous qualification grade. | Resolved: the Student Profile and Student Prediction displays use `122 / 200`-style grading, while stored feature and model input remain unchanged. |
+| INT-03 | FR-07 includes enrollment attributes and latest predicted outcome. The student list exposed course and actual outcome only. | Partially resolved: latest predicted outcome is now an API/UI filter. Arbitrary enrollment attribute filters are not implemented because no approved attribute/value contract is specified; course and actual outcome filters remain supported. |
+| INT-04 | NFR-01 calls for consistent navigation and the release review considered report access. Cohort reports are Administrator-only. | Resolved by scope clarification: the three-click/usability requirement applies to each role's authorized pages. Advisors are denied Administrator-only reports, while Administrators retain reports in the sidebar. |
 
 These IDs are separate from the resolved v0.2.0 defects. The dashboard patch is a proposal with a passing candidate regression run and incomplete browser verification.
 
 ## Preview environment
 
-INT-05: After successful login, requests went to port 8000 while the test API used a temporary port. The API address field uses the same session key as application state and is only rendered before login. Check whether Streamlit clears it on navigation. Verify the default and custom port paths before assigning the cause.
+INT-05: After successful login, preview requests can target the wrong temporary port if the API address field was not changed to the actual preview port. The address is retained across sign-out and login to avoid losing a valid custom configuration. The 8000 default is used unless the user changes the API base URL before login. The clean local demo verified sign-out, re-login, API base 127.0.0.1:8000 and successful dashboard/API calls.

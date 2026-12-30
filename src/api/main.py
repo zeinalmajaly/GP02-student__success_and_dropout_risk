@@ -380,12 +380,15 @@ def list_students(
     search: str | None = None,
     course: str | None = None,
     outcome: str | None = None,
+    predicted_outcome: str | None = None,
 ) -> StudentPage:
     """Return a paginated, searchable student list for signed-in staff."""
     if page < 1 or page_size < 1 or page_size > 100:
         raise HTTPException(status_code=422, detail="Page must be positive and page_size must be between 1 and 100.")
     if outcome is not None and outcome not in {"Dropout", "Enrolled", "Graduate"}:
         raise HTTPException(status_code=422, detail="Outcome must be Dropout, Enrolled, or Graduate.")
+    if predicted_outcome is not None and predicted_outcome not in {"Dropout", "Enrolled", "Graduate"}:
+        raise HTTPException(status_code=422, detail="Predicted outcome must be Dropout, Enrolled, or Graduate.")
 
     clauses: list[str] = []
     values: list[Any] = []
@@ -399,6 +402,26 @@ def list_students(
     if outcome:
         clauses.append("outcome = ?")
         values.append(outcome)
+    if predicted_outcome:
+        clauses.append(
+            """EXISTS (
+                   SELECT 1
+                   FROM predictions latest
+                   WHERE latest.student_id = students.student_id
+                     AND latest.predicted_outcome = ?
+                     AND NOT EXISTS (
+                         SELECT 1
+                         FROM predictions newer
+                         WHERE newer.student_id = latest.student_id
+                           AND (
+                               newer.generated_at > latest.generated_at
+                               OR (newer.generated_at = latest.generated_at
+                                   AND newer.rowid > latest.rowid)
+                           )
+                     )
+               )"""
+        )
+        values.append(predicted_outcome)
 
     where_sql = f" WHERE {' AND '.join(clauses)}" if clauses else ""
     total = connection.execute(f"SELECT COUNT(*) FROM students{where_sql}", values).fetchone()[0]

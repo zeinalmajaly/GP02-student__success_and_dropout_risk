@@ -118,6 +118,67 @@ def test_student_filters_can_be_combined(api_client: TestClient) -> None:
     assert [item["student_id"] for item in response.json()["items"]] == ["STU004"]
 
 
+def test_student_list_filters_by_latest_predicted_outcome(api_client: TestClient) -> None:
+    headers = login_headers(api_client, "advisor@example.test", "advisor-pass")
+    connection = get_connection()
+    try:
+        register_model_version(
+            connection,
+            model_version_id="latest-filter-model",
+            artifact_path="models/latest-filter-model.joblib",
+            intended_use="Latest outcome filtering test",
+        )
+        create_prediction(
+            connection,
+            student_id="STU001",
+            requested_by_user_id=1,
+            model_version_id="latest-filter-model",
+            predicted_outcome="Graduate",
+            probabilities={"Dropout": 0.1, "Enrolled": 0.2, "Graduate": 0.7},
+        )
+        create_prediction(
+            connection,
+            student_id="STU001",
+            requested_by_user_id=1,
+            model_version_id="latest-filter-model",
+            predicted_outcome="Dropout",
+            probabilities={"Dropout": 0.8, "Enrolled": 0.1, "Graduate": 0.1},
+        )
+        create_prediction(
+            connection,
+            student_id="STU002",
+            requested_by_user_id=1,
+            model_version_id="latest-filter-model",
+            predicted_outcome="Graduate",
+            probabilities={"Dropout": 0.1, "Enrolled": 0.1, "Graduate": 0.8},
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    dropout = api_client.get(
+        "/students",
+        headers=headers,
+        params={"predicted_outcome": "Dropout"},
+    )
+    graduate = api_client.get(
+        "/students",
+        headers=headers,
+        params={"predicted_outcome": "Graduate"},
+    )
+    invalid = api_client.get(
+        "/students",
+        headers=headers,
+        params={"predicted_outcome": "Unknown"},
+    )
+
+    assert dropout.status_code == 200
+    assert [item["student_id"] for item in dropout.json()["items"]] == ["STU001"]
+    assert graduate.status_code == 200
+    assert [item["student_id"] for item in graduate.json()["items"]] == ["STU002"]
+    assert invalid.status_code == 422
+
+
 def test_student_pagination_and_invalid_parameters(api_client: TestClient) -> None:
     headers = login_headers(api_client, "advisor@example.test", "advisor-pass")
 

@@ -621,7 +621,7 @@ def prediction_review_summary(prediction: Mapping[str, Any]) -> None:
 
 
 def prediction_review_option_label(prediction: Mapping[str, Any]) -> str:
-    """Build a human-readable selector label while keeping the ID out of sight."""
+    """Build a human-readable selector label with a compact prediction identifier."""
     student_id = prediction.get("student_id")
     student_label = (
         student_id.strip()
@@ -642,7 +642,7 @@ def prediction_review_option_label(prediction: Mapping[str, Any]) -> str:
             parsed = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
             if parsed.tzinfo is not None:
                 parsed = parsed.astimezone()
-            generated_label = parsed.strftime("%d %b %Y, %H:%M %Z").strip()
+            generated_label = parsed.strftime("%d %b %Y, %H:%M:%S %Z").strip()
         except ValueError:
             generated_label = generated_at
 
@@ -656,7 +656,13 @@ def prediction_review_option_label(prediction: Mapping[str, Any]) -> str:
             if isinstance(action, str) and action in {"Accepted", "Overridden", "Dismissed"}
             else "Review unavailable"
         )
-    return f"{student_label} · {outcome_label} · {generated_label} · {review_status}"
+    prediction_id = prediction.get("prediction_id")
+    short_id = (
+        str(prediction_id).strip()[:8]
+        if isinstance(prediction_id, str) and str(prediction_id).strip()
+        else "unknown"
+    )
+    return f"{student_label} · {outcome_label} · {generated_label} · {review_status} · #{short_id}"
 
 def prediction_explanation(prediction: Mapping[str, Any]) -> None:
     """Render the saved SHAP factors returned with a prediction."""

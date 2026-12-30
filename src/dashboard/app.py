@@ -43,7 +43,12 @@ if "selected_student_id" not in st.session_state:
 if "students_current_page" not in st.session_state:
     st.session_state.students_current_page = 1
 if "applied_student_filters" not in st.session_state:
-    st.session_state.applied_student_filters = {"search": "", "course": None, "outcome": None}
+    st.session_state.applied_student_filters = {
+        "search": "",
+        "course": None,
+        "outcome": None,
+        "predicted_outcome": None,
+    }
 if "audit_current_page" not in st.session_state:
     st.session_state.audit_current_page = 1
 if "applied_audit_filters" not in st.session_state:
@@ -1327,7 +1332,7 @@ elif page == "Student List":
             course_options = ["All courses", *course_choices]
             saved_course = saved_filters["course"]
             course_index = course_options.index(saved_course) if saved_course in course_options else 0
-            course_filter_col, outcome_filter_col = st.columns(2)
+            course_filter_col, outcome_filter_col, predicted_filter_col = st.columns(3)
             with course_filter_col:
                 course_value = st.selectbox(
                     "Course", course_options, index=course_index, key="student_course_input"
@@ -1339,12 +1344,23 @@ elif page == "Student List":
                 outcome_value = st.selectbox(
                     "Actual outcome", outcome_options, index=outcome_index, key="student_outcome_input"
                 )
+            predicted_options = ["All", "Dropout", "Enrolled", "Graduate"]
+            saved_predicted = saved_filters.get("predicted_outcome")
+            predicted_index = predicted_options.index(saved_predicted) if saved_predicted in predicted_options else 0
+            with predicted_filter_col:
+                predicted_value = st.selectbox(
+                    "Latest predicted outcome",
+                    predicted_options,
+                    index=predicted_index,
+                    key="student_predicted_outcome_input",
+                )
             filters_submitted = st.form_submit_button("Apply filters", type="primary")
         if filters_submitted:
             st.session_state.applied_student_filters = {
                 "search": search_value.strip(),
                 "course": None if course_value == "All courses" else course_value,
                 "outcome": None if outcome_value == "All" else outcome_value,
+                "predicted_outcome": None if predicted_value == "All" else predicted_value,
             }
             st.session_state.students_current_page = 1
             st.session_state.pop("student_profile_choice", None)
@@ -1357,6 +1373,7 @@ elif page == "Student List":
                 search=filters["search"] or None,
                 course=filters["course"],
                 outcome=filters["outcome"],
+                predicted_outcome=filters.get("predicted_outcome"),
             )
         actual_page = int(result.get("page", 1))
         total_pages = int(result.get("total_pages", 0))
@@ -1621,6 +1638,13 @@ elif page == "Student Prediction":
                                 if isinstance(latest_prediction, dict):
                                     st.session_state.latest_prediction = latest_prediction
                                     remember_prediction_history([latest_prediction], st.session_state.user.get("id"))
+                                    saved_history = [
+                                        latest_prediction,
+                                        *[
+                                            item for item in saved_history
+                                            if item.get("prediction_id") != latest_prediction.get("prediction_id")
+                                        ],
+                                    ]
                                     st.success("Prediction generated and saved.")
                                 else:
                                     st.error("The API returned an incomplete prediction response.")

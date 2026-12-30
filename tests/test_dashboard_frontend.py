@@ -103,6 +103,57 @@ def test_failed_prediction_request_does_not_leave_old_result_as_current(monkeypa
     assert ("POST", "/students/STU001/predictions") in calls
 
 
+def test_successful_prediction_is_added_to_review_selector_immediately(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    prediction_id = "new-prediction-id"
+
+    def request(self, method, path, **kwargs):
+        if path == "/students":
+            return {
+                "items": [{"student_id": "STU001", "synthetic_name": "Student 1", "course": "171"}],
+                "page": 1,
+                "total_pages": 1,
+                "total": 1,
+            }
+        if path == "/students/STU001/predictions" and method == "GET":
+            return []
+        if path == "/students/STU001/predictions" and method == "POST":
+            return {
+                "prediction_id": prediction_id,
+                "student_id": "STU001",
+                "predicted_outcome": "Dropout",
+                "probabilities": {"Dropout": 0.7, "Enrolled": 0.2, "Graduate": 0.1},
+                "generated_at": "2026-12-30T12:27:00Z",
+                "review": None,
+                "explanation_factors": [],
+            }
+        if path == "/students/STU001":
+            return {
+                "student_id": "STU001",
+                "synthetic_name": "Student 1",
+                "course": "171",
+                "features": {"Previous qualification (grade)": 122},
+            }
+        if path == "/students/STU001/follow-ups":
+            return []
+        raise AssertionError(f"Unexpected API request: {method} {path}")
+
+    monkeypatch.setattr(api_client.APIClient, "_request", request)
+    view = AppTest.from_file(str(Path(components.__file__).with_name("app.py")), default_timeout=15)
+    view.session_state["user"] = {"role": "Advisor", "id": 1, "full_name": "Advisor"}
+    view.session_state["access_token"] = "test"
+    view.session_state["current_page"] = "Student Prediction"
+    view.session_state["prediction_student_selector"] = "STU001"
+    view.run()
+
+    view.button(key="request_student_prediction").click().run()
+
+    assert not view.exception
+    selector = view.selectbox(key="prediction_review_selector")
+    assert selector.value == prediction_id
+
+
 def test_prediction_page_handles_empty_student_search_results(monkeypatch):
     from streamlit.testing.v1 import AppTest
 
@@ -190,7 +241,14 @@ def test_all_protected_api_calls_send_bearer_token(monkeypatch):
     client = api_client.APIClient("http://api.test", token="session-token")
     client.current_user()
     client.outcome_summary()
-    client.list_students(page=2, page_size=10, search="STU", course="171", outcome="Graduate")
+    client.list_students(
+        page=2,
+        page_size=10,
+        search="STU",
+        course="171",
+        outcome="Graduate",
+        predicted_outcome="Dropout",
+    )
     client.student_profile("STU0001")
     client.student_prediction_history("STU0001")
     client.global_feature_importance("student-outcome-v0.2.0")
@@ -205,6 +263,7 @@ def test_all_protected_api_calls_send_bearer_token(monkeypatch):
         "search": "STU",
         "course": "171",
         "outcome": "Graduate",
+        "predicted_outcome": "Dropout",
     }
     assert calls[3][1].endswith("/students/STU0001")
     assert calls[4][1].endswith("/students/STU0001/predictions")

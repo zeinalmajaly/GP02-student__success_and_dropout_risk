@@ -74,6 +74,7 @@ class APIClient:
     def list_students(
         self, *, page: int = 1, page_size: int = 20, search: str | None = None,
         course: str | None = None, outcome: str | None = None,
+        predicted_outcome: str | None = None,
     ) -> dict[str, Any]:
         self._require_token()
         params: dict[str, Any] = {"page": page, "page_size": page_size}
@@ -83,6 +84,8 @@ class APIClient:
             params["course"] = course
         if outcome:
             params["outcome"] = outcome
+        if predicted_outcome:
+            params["predicted_outcome"] = predicted_outcome
         return self._request("GET", "/students", params=params)
 
     def outcome_summary(self) -> dict[str, Any]:
