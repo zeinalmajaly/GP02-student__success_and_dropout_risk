@@ -106,5 +106,5 @@ Detailed components, communication, and diagrams are in `docs/architecture.md` a
 - Requirements, architecture, and UML/C4 diagrams (editable sources and rendered images)
 - Incremental development plan, AI development log, prompt records, and traceability matrix
 - Working dashboard, with automated tests and validation evidence
-- Final report (`docs/report.md`) with the styled Member 2 contribution (`docs/member2_ml_v1.0.0.pdf`)
+- Full project report (`docs/se_report_group_02.pdf`) with the detailed ML contribution (`docs/member2_ml_v1.0.0.pdf`)
 - Two online oral examinations (first: Weeks 8 and 9; final: Weeks 14 and 15)

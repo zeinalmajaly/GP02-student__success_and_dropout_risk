@@ -162,7 +162,7 @@ Prediction integrity and the Advisor dashboard workflow are implemented as speci
 
 - **Main question:** Does the whole system work end to end, and do the documents describe what was actually built?
 - **Tools:** pytest, Pandoc (or another converter) for the PDF report.
-- **Deliverables:** final diagrams and rendered images, complete `testing.md`, `ai_development_log.md`, and `traceability_matrix.md`, run instructions, `report.md`, and `member2_ml_v1.0.0.pdf`.
+- **Deliverables:** final diagrams and rendered images, complete `testing.md`, `ai_development_log.md`, and `traceability_matrix.md`, run instructions, `report.md`, `se_report_group_02.pdf`, and `member2_ml_v1.0.0.pdf`.
 - **Acceptance criteria:**
   - All selected requirements are implemented, and the main use cases work end to end.
   - Diagrams match the final architecture and code.

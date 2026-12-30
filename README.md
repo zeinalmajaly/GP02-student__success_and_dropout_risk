@@ -41,6 +41,8 @@ Keep the complete version directory together, including both files in `explainab
 
 ## 2. Project Overview
 
+**Full project report:** [SE-GP02 v1.0.0 project report](docs/se_report_group_02.pdf)
+
 **System purpose.** A decision-support system that estimates a student's academic outcome (Dropout / Enrolled / Graduate) from enrollment and academic variables. Estimates are decision-support information only; they are not automatic decisions about students.
 
 **Expected outcome.** A web dashboard for authorized users to:
