@@ -1,5 +1,5 @@
 @startuml
-title AI Student Success and Dropout-Risk Support System\nData Flow Diagram - v0.5.0
+title AI Student Success and Dropout-Risk Support System\nData Flow Diagram - v1.0.0
 
 left to right direction
 
@@ -29,6 +29,15 @@ database "D4\nFollow-ups and\nPrediction Reviews" as D4
 database "D5\nAudit Events" as D5
 database "D6\nModel Registry\nand Artifacts" as D6
 
+artifact "UCI 697\nLocal CSV" as Source
+rectangle "9.0\nValidate and assign\nsynthetic identities" as ImportData
+rectangle "10.0\nTrain, evaluate and\npublish offline" as Publish
+
+Source --> ImportData : Dataset rows
+ImportData --> D2 : Synthetic records
+Source --> Publish : Features and target
+Publish --> D6 : Verified version and artifacts
+
 Advisor --> Auth : Login credentials
 Administrator --> Auth : Login credentials
 
@@ -41,8 +50,11 @@ Auth --> Administrator : Authentication result
 Advisor --> Students : Search and filter requests
 Administrator --> Students : Student record requests
 D2 --> Students : Student profiles
-Students --> Advisor : Student information
-Students --> Administrator : Student information
+D3 --> Students : Latest risk totals
+D3 --> Prediction : Stored estimates and factors
+Prediction --> Administrator : Read-only history
+Students --> Advisor : Records and dashboard totals
+Students --> Administrator : Records and dashboard totals
 
 Advisor --> Prediction : Prediction request
 D2 --> Prediction : Student features
@@ -51,11 +63,13 @@ Prediction --> D3 : Outcome, probabilities,\nversion and explanation
 Prediction --> Advisor : Prediction and factors
 Prediction --> Audit : Prediction event
 
-Advisor --> Workflow : Follow-up and review details
+Advisor --> Workflow : Follow-ups and explicit reviews
 D3 --> Workflow : Original prediction
 Workflow --> D4 : Actions and review history
 Workflow --> Advisor : Workflow status
-Workflow --> Audit : Review events
+D4 --> Workflow : Follow-up history
+Workflow --> Administrator : Read-only history
+Workflow --> Audit : Review and follow-up events
 
 Administrator --> Users : Account and role changes
 Users --> D1 : Updated user information

@@ -1,0 +1,64 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="model_limitations" id="model_limitations">
+    <mxGraphModel pageWidth="1200" pageHeight="775" grid="1" gridSize="10" page="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Model Limitations" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=24;fontStyle=1;fontColor=#ffffff;fillColor=#153451;strokeColor=#153451;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="15" width="1140" height="54" />
+        </mxCell>
+        <mxCell id="subtitle" value="SE-GP02     /     FR-30     /     Advisor and Administrator     /     Retrospective mock-up with illustrative data" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#e6eff8;strokeColor=#e6eff8;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="69" width="1140" height="45" />
+        </mxCell>
+        <mxCell id="nav" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="135" width="220" height="600" />
+        </mxCell>
+        <mxCell id="nav0" value="Student Success" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="155" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav1" value="Dashboard" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="215" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav2" value="Student Records" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="275" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav3" value="Predictions &amp; Follow-Ups" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="335" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav4" value="Model Information" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#103750;fillColor=#d1ebfc;strokeColor=#d1ebfc;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="395" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav8" value="Sign out" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="635" width="196" height="46" />
+        </mxCell>
+        <mxCell id="tile1" value="Estimates support Advisor judgment. No automatic student decision is made." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#124939;fillColor=#e1f3ed;strokeColor=#e1f3ed;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="150" width="870" height="60" />
+        </mxCell>
+        <mxCell id="tile2" value="Active model      student-outcome-v0.2.0      /      Random Forest      /      4,424 source records" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="228" width="870" height="68" />
+        </mxCell>
+        <mxCell id="tile3" value="Purpose and intended use" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=19;fontStyle=1;fontColor=#112f4e;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="322" width="870" height="44" />
+        </mxCell>
+        <mxCell id="tile4" value="Review possible academic outcomes at the end of semester one. Discuss the wider context with the student." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="378" width="870" height="70" />
+        </mxCell>
+        <mxCell id="tile5" value="Held-out performance    /    664 records" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=19;fontStyle=1;fontColor=#112f4e;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="462" width="870" height="50" />
+        </mxCell>
+        <mxCell id="tile6" value="Accuracy&#10;75.60%" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="525" width="280" height="75" />
+        </mxCell>
+        <mxCell id="tile7" value="Macro F1&#10;0.6807" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="575" y="525" width="280" height="75" />
+        </mxCell>
+        <mxCell id="tile8" value="Enrolled recall&#10;37.82%" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="870" y="525" width="280" height="75" />
+        </mxCell>
+        <mxCell id="tile9" value="Enrolled students are often misclassified. Explanatory factors describe model behavior and do not establish causes." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#704210;fillColor=#fff3d7;strokeColor=#fff3d7;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="631" width="870" height="76" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

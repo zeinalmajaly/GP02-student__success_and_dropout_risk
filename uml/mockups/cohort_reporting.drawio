@@ -1,0 +1,91 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="cohort_reporting" id="cohort_reporting">
+    <mxGraphModel pageWidth="1200" pageHeight="775" grid="1" gridSize="10" page="1">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Cohort Reports" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=24;fontStyle=1;fontColor=#ffffff;fillColor=#153451;strokeColor=#153451;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="15" width="1140" height="54" />
+        </mxCell>
+        <mxCell id="subtitle" value="SE-GP02     /     FR-27     /     Administrator     /     Retrospective mock-up with illustrative data" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#e6eff8;strokeColor=#e6eff8;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="69" width="1140" height="45" />
+        </mxCell>
+        <mxCell id="nav" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="135" width="220" height="600" />
+        </mxCell>
+        <mxCell id="nav0" value="Student Success" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="155" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav1" value="Dashboard" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="215" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav2" value="Student Records" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="275" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav3" value="Predictions &amp; Follow-Ups" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="335" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav4" value="Model Information" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="395" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav5" value="Cohort Reports" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=1;fontColor=#103750;fillColor=#d1ebfc;strokeColor=#d1ebfc;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="455" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav6" value="User Management" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="515" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav7" value="Audit Log" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="575" width="196" height="46" />
+        </mxCell>
+        <mxCell id="nav8" value="Sign out" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#ffffff;fillColor=#132f4c;strokeColor=#132f4c;spacing=5;">
+          <mxGeometry as="geometry" x="42" y="635" width="196" height="46" />
+        </mxCell>
+        <mxCell id="tile1" value="Estimates support human review. They are not automatic decisions about students." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#124939;fillColor=#e1f3ed;strokeColor=#e1f3ed;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="145" width="870" height="55" />
+        </mxCell>
+        <mxCell id="tile2" value="Course&#10;All courses                               ▾" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="218" width="425" height="64" />
+        </mxCell>
+        <mxCell id="tile3" value="Risk level&#10;All risk levels                           ▾" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="725" y="218" width="425" height="64" />
+        </mxCell>
+        <mxCell id="tile4" value="Students in report&#10;40" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="304" width="210" height="78" />
+        </mxCell>
+        <mxCell id="tile5" value="High risk&#10;8" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="500" y="304" width="210" height="78" />
+        </mxCell>
+        <mxCell id="tile6" value="Medium risk&#10;12" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="720" y="304" width="210" height="78" />
+        </mxCell>
+        <mxCell id="tile7" value="Low risk&#10;20" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="940" y="304" width="210" height="78" />
+        </mxCell>
+        <mxCell id="tile8" value="Students by risk level" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=19;fontStyle=1;fontColor=#112f4e;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="395" width="865" height="50" />
+        </mxCell>
+        <mxCell id="tile9" value="High" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="455" width="150" height="43" />
+        </mxCell>
+        <mxCell id="tile10" value="8" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0a675e;strokeColor=#0a675e;spacing=5;">
+          <mxGeometry as="geometry" x="440" y="455" width="248" height="43" />
+        </mxCell>
+        <mxCell id="tile11" value="Medium" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="510" width="150" height="43" />
+        </mxCell>
+        <mxCell id="tile12" value="12" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0a675e;strokeColor=#0a675e;spacing=5;">
+          <mxGeometry as="geometry" x="440" y="510" width="372" height="43" />
+        </mxCell>
+        <mxCell id="tile13" value="Low" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#18354a;fillColor=#eff4fa;strokeColor=#eff4fa;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="565" width="150" height="43" />
+        </mxCell>
+        <mxCell id="tile14" value="20" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0a675e;strokeColor=#0a675e;spacing=5;">
+          <mxGeometry as="geometry" x="440" y="565" width="620" height="43" />
+        </mxCell>
+        <mxCell id="tile15" value="The chart groups the latest original estimates. Changing a review does not change the risk group." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#124939;fillColor=#e1f3ed;strokeColor=#e1f3ed;spacing=5;align=left;spacingLeft=12;">
+          <mxGeometry as="geometry" x="280" y="646" width="865" height="66" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

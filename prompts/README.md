@@ -38,3 +38,4 @@ The linked files reproduce task descriptions from the [AI development log](../do
 - [workflow_validation](workflow_validation.md)
 - [AI documentation review](v1.0.0-ai-records.md)
 - [Dashboard corrections and verification](v1.0.0-dashboard-corrections.md)
+- [Diagram and documentation reconciliation](v1.0.0-diagram-verification.md)

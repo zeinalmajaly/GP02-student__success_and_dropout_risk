@@ -195,7 +195,7 @@ The dataset is historical and comes from a particular higher-education setting. 
 | FR-14 | Three named outcome labels are returned. |
 | FR-15 | A probability for every class is returned and persisted. |
 | FR-16 | Artifact version and generation time are stored and displayed. |
-| FR-17 | The application requires a decision-support notice with each estimate. Final display review remains pending. |
+| FR-17 | The application requires a decision-support notice with each estimate. The [dashboard checks](dashboard_verification.md) cover the shared notice on results, review, history and aggregate views. |
 | FR-18 | SQLite prediction history remains linked to student and model version. |
 | FR-19, NFR-05 | Separate review records preserve original predictions and explanations. |
 | FR-20, FR-21, NFR-09 | [SHAP evidence](explainability_evaluation.md#release-reproduction) covers same-version explanations and global importance. |

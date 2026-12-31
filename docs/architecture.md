@@ -2,7 +2,7 @@
 
 ## 1. Purpose and scope
 
-This document describes the proposed architecture for Group 02's AI Student Success and Dropout-Risk Support System. The system is a course prototype for authorized Advisors and Administrators to review **synthetic/demo student records**, request an estimated academic outcome, inspect explanatory information, record follow-up actions, and review reports.
+This document describes the implemented architecture for Group 02's AI Student Success and Dropout-Risk Support System. The system is a course prototype for authorized Advisors and Administrators to review **synthetic/demo student records**, request an estimated academic outcome, inspect explanatory information, record follow-up actions, and review reports.
 
 The estimate has three possible classes: **Dropout, Enrolled, or Graduate**. It supports a human review only. It must not automatically determine a student's status, trigger an intervention, or send a notification to a student. The prototype does not use identifiable real-student data or connect to a university system.
 
@@ -17,9 +17,9 @@ The design has two main areas:
 
 The UCI dataset is a model-development source, not an online dependency of the running dashboard. The raw dataset must not be committed to this repository.
 
-## 3. Components and proposed technologies
+## 3. Components and technologies
 
-| Component | Responsibility | Proposed technology |
+| Component | Responsibility | Technology |
 |---|---|---|
 | Web dashboard (frontend) | Presents student lists/details, estimates, explanations, cohort reports, model limitations, and the decision-support notice. Collects Advisor and Administrator actions. | Streamlit with Python |
 | Application API (backend) | Accepts dashboard requests, validates input, applies the prototype's role checks, coordinates database access and prediction requests, and returns results. | FastAPI with Python; HTTP/JSON (v0.1.0 backend implemented) |
@@ -47,7 +47,7 @@ Role checks in this course prototype are not a substitute for production authent
 
 ### 4.3 Application database
 
-The database stores application state, separate from the model-training dataset. Its planned records include:
+The database stores application state, separate from the model-training dataset. Its records include:
 
 - synthetic student profiles and their enrollment/academic input fields;
 - demo users and roles needed by the prototype;
@@ -56,7 +56,7 @@ The database stores application state, separate from the model-training dataset.
 - follow-up actions recorded by an Advisor, with notes and status changes kept as append-only history entries; and
 - audit events for relevant actions and report/export activity.
 
-SQLite is proposed because it is simple for a local course demo. PostgreSQL is an alternative if the team later needs a shared database for a hosted, multi-user demo. The database choice should be reflected in the implementation and deployment notes.
+SQLite is used because it is simple for a local course demo. PostgreSQL is an alternative if the team later needs a shared database for a hosted, multi-user demo. The database choice should be reflected in the implementation and deployment notes.
 
 ### 4.4 Prediction service and model artifact
 
@@ -66,7 +66,7 @@ Each saved prediction should retain the model version used so that the result ca
 
 The v0.4.0 implementation keeps model output in an immutable prediction row and stores one Advisor review in a separate append-only `prediction_reviews` row. Database triggers block updates/deletion of original prediction fields and updates/deletion of review rows. Acceptance copies the original class into the human-reviewed outcome; override and dismissal require a reason. A unique prediction foreign key prevents repeat reviews. Existing legacy decision rows migrate at database initialization without changing original prediction values. The dashboard shows the original class and probabilities separately from the human-reviewed outcome and offers Advisor review and follow-up actions. See [v0.4.0 Prediction Integrity Design](v0.4.0_prediction_integrity.md). Follow-up notes remain separate append-only history entries.
 
-For the selected v0.2.0 Random Forest pipeline, v0.3.0 implements SHAP TreeExplainer for class-probability attributions, with a fixed versioned 100-row background dataset and source-feature grouping. The predictor resolves one model context and uses it for both prediction and explanation; it rejects a contribution set whose base plus signed source-feature contributions do not reconstruct the selected class probability within absolute tolerance `1e-5`. Global mean absolute attribution exports are calculated offline and bound to model version and checksum. The API exposes saved individual explanations and checksum-checked global JSON; diagram sources are linked below. The current checkout lacks the v0.2.0 model/background files, so real-artifact execution is not evidenced by the synthetic-fixture tests.
+For the selected v0.2.0 Random Forest pipeline, v0.3.0 implements SHAP TreeExplainer for class-probability attributions, with a fixed versioned 100-row background dataset and source-feature grouping. The predictor resolves one model context and uses it for both prediction and explanation; it rejects a contribution set whose base plus signed source-feature contributions do not reconstruct the selected class probability within absolute tolerance `1e-5`. Global mean absolute attribution exports are calculated offline and bound to model version and checksum. The API exposes saved individual explanations and checksum-checked global JSON; diagram sources are linked below. The retained forest and background match the independent reproduction. See [artifact verification](testing.md#artifact-verification).
 
 ### 4.5 Model preparation and public data
 
@@ -103,12 +103,16 @@ The [reporting contract](v0.5.0_ml_reporting_design.md) separates aggregate dash
 
 ## 6. Architecture diagrams
 
+The [diagram index](../uml/README.md) pairs editable sources with PNGs. The [ERD](../uml/rendered/erd.png) maps the nine application tables and 13 foreign keys in [database.py](../src/db/database.py). Account references use integer users.id. Sessions store a token hash, user ID, expiry and creation time. Student references use the unique synthetic students.student_id.
+
+The [class diagram](../uml/rendered/class_diagram.png) groups responsibilities conceptually. Operations map to API handlers and Python modules. The system stores publication metrics in model_versions and artifact provenance in metadata.json and background_metadata.json. The role is Advisor or Administrator. A prediction has at most one review (Accepted, Overridden or Dismissed). See [sequence 08](../uml/rendered/08_override_dismiss_estimate.png) for review rules and [sequence 17](../uml/rendered/17_generate_prediction_explanation.png) for the probability check with absolute tolerance 1e-5.
+
 - [C4 Level 1 — System Context](../uml/c4_context.drawio) shows the system, its user roles, and its relationship to the public UCI dataset.
 - [C4 Level 2 — Containers](../uml/c4_container.drawio) shows the dashboard, API, prediction service, application database, model artifact store, and their communication paths.
-- [v0.3.0 Explainability Components](../uml/explainability_component.drawio) expands the prediction service with the SHAP explainer, versioned background and summary cache.
+- [v0.3.0 Explainability Components](../uml/explainability_component.drawio) expands the prediction service with the SHAP explainer, versioned background and precomputed importance file.
 - [v0.3.0 Prediction and Explanation Sequence](../uml/sequences/17_generate_prediction_explanation.drawio) details the explanation call and consistency/error paths.
 
-Open either `.drawio` file with [diagrams.net](https://app.diagrams.net/) to view or edit it. In C4, a **container** is a major application or data store; it does not necessarily mean a Docker container. The diagrams show logical boundaries, not a requirement to deploy each box as a separate server.
+Open any `.drawio` file with [diagrams.net](https://app.diagrams.net/) to view or edit it. In C4, a **container** is a major application or data store; it does not necessarily mean a Docker container. The diagrams show logical boundaries, not a requirement to deploy each box as a separate server.
 
 ## 7. Key design decisions and assumptions
 

@@ -1,32 +1,136 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<mxfile host="app.diagrams.net" type="device">
-  <diagram id="v030-explainability-components" name="v0.3.0 Explainability Components">
-    <mxGraphModel dx="1200" dy="760" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+<mxfile host="app.diagrams.net">
+  <diagram name="explainability_component" id="explainability_component">
+    <mxGraphModel pageWidth="1600" pageHeight="870" grid="1" gridSize="10" page="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="v0.3.0 Explainability Component Design" style="text;html=1;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="300" y="20" width="800" height="40" as="geometry" /></mxCell>
-        <mxCell id="dashboard" value="Web Dashboard (Streamlit)&#xa;Shows prediction factors and global summary&#xa;Keeps human-review disclaimer visible" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;fontSize=14;" vertex="1" parent="1"><mxGeometry x="60" y="170" width="230" height="100" as="geometry" /></mxCell>
-        <mxCell id="api" value="Application API (FastAPI)&#xa;Role checks, response validation, persistence&#xa;Stored explanation retrieval&#xa;Global summary endpoint" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D5E8D4;strokeColor=#82B366;fontSize=14;" vertex="1" parent="1"><mxGeometry x="370" y="160" width="260" height="120" as="geometry" /></mxCell>
-        <mxCell id="predictor" value="Prediction Service&#xa;Resolve registered model/version once&#xa;Validate input and predict 3 probabilities&#xa;Coordinate explain + consistency check" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#D79B00;fontSize=14;" vertex="1" parent="1"><mxGeometry x="720" y="160" width="280" height="120" as="geometry" /></mxCell>
-        <mxCell id="explainer" value="Explanation Module (SHAP TreeExplainer)&#xa;Reuse fitted preprocessor&#xa;Class probability contributions&#xa;Map encoded columns to 26 source features&#xa;Generate/check global summary" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1D5E7;strokeColor=#9673A6;fontSize=14;" vertex="1" parent="1"><mxGeometry x="1080" y="145" width="270" height="150" as="geometry" /></mxCell>
-        <mxCell id="db" value="Application Database (SQLite)&#xa;predictions.explanation_factors_json&#xa;model_versions.global_feature_summary_json&#xa;Prediction ID and exact model version" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=14;" vertex="1" parent="1"><mxGeometry x="370" y="430" width="260" height="125" as="geometry" /></mxCell>
-        <mxCell id="registry" value="Model Registry (SQLite)&#xa;Active model_version_id&#xa;Artifact path + published_at" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=14;" vertex="1" parent="1"><mxGeometry x="720" y="430" width="250" height="110" as="geometry" /></mxCell>
-        <mxCell id="artifact" value="Versioned Model Artifact&#xa;student-outcome-v0.2.0&#xa;Pipeline(preprocessor + RandomForestClassifier)&#xa;SHA-256 checked" style="shape=folder;tabWidth=40;tabHeight=14;tabPosition=left;whiteSpace=wrap;html=1;fillColor=#F8CECC;strokeColor=#B85450;fontSize=14;" vertex="1" parent="1"><mxGeometry x="1060" y="430" width="290" height="125" as="geometry" /></mxCell>
-        <mxCell id="background" value="Versioned SHAP Background&#xa;100 deterministic allowlisted rows&#xa;Checksum + schema + source fingerprint&#xa;Companion artifact; no model rewrite" style="shape=folder;tabWidth=40;tabHeight=14;tabPosition=left;whiteSpace=wrap;html=1;fillColor=#F8CECC;strokeColor=#B85450;fontSize=14;" vertex="1" parent="1"><mxGeometry x="1060" y="630" width="290" height="120" as="geometry" /></mxCell>
-        <mxCell id="summarycache" value="Global Summary Cache&#xa;Keyed by model and background checksums&#xa;Read-only API response; no stale fallback" style="shape=folder;tabWidth=40;tabHeight=14;tabPosition=left;whiteSpace=wrap;html=1;fillColor=#F8CECC;strokeColor=#B85450;fontSize=14;" vertex="1" parent="1"><mxGeometry x="720" y="630" width="250" height="120" as="geometry" /></mxCell>
-        <mxCell id="e1" value="HTTP/JSON: request estimate / view summary" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="dashboard" target="api"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e2" value="validated feature row; result" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="api" target="predictor"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e3" value="same pipeline/version + input + probabilities" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="predictor" target="explainer"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e4" value="prediction identity, probabilities, factors" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="predictor" target="api"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e5" value="persist prediction + factors atomically" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="api" target="db"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e6" value="select exact version" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="predictor" target="registry"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e7" value="load fitted pipeline; verify checksum/schema" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="registry" target="artifact"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e8" value="preprocessor + forest" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="artifact" target="explainer"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e9" value="background + checksum" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="background" target="explainer"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e10" value="cache/read global summary by version + checksums" style="endArrow=block;html=1;rounded=0;strokeWidth=2;" edge="1" parent="1" source="explainer" target="summarycache"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="e11" value="protected summary retrieval" style="endArrow=block;html=1;rounded=0;strokeWidth=2;dashed=1;" edge="1" parent="1" source="api" target="summarycache"><mxGeometry relative="1" as="geometry" /></mxCell>
-        <mxCell id="note" value="Design boundary: the v0.2.0 model artifact is read-only. Individual explanations are calculated during prediction and saved with that prediction ID. Global summaries are cached per exact model/background version; failures never fall back to stale results." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=13;align=left;spacing=8;" vertex="1" parent="1"><mxGeometry x="60" y="630" width="570" height="120" as="geometry" /></mxCell>
+        <mxCell id="title" value="SE-GP02    /    Explainability components" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=24;fontStyle=1;fontColor=#ffffff;fillColor=#153451;strokeColor=#153451;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="15" width="1540" height="54" />
+        </mxCell>
+        <mxCell id="subtitle" value="Runtime prediction and offline summaries share the registered model version. The dashboard never opens model files." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#e6eff8;strokeColor=#e6eff8;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="69" width="1540" height="45" />
+        </mxCell>
+        <mxCell id="node0" value="Request a prediction or display a saved estimate, factors and notice." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="30" y="150" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head0" value="Streamlit" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#1a526e;strokeColor=#1a526e;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="150" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node1" value="Authorize the role and resolve the student. Return only version-matched results." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="455" y="150" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head1" value="FastAPI" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#1a526e;strokeColor=#1a526e;spacing=5;">
+          <mxGeometry as="geometry" x="455" y="150" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node2" value="Validate the 26 inputs. Reuse the fitted preprocessor and Random Forest." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="880" y="150" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head2" value="Prediction service" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#1a526e;strokeColor=#1a526e;spacing=5;">
+          <mxGeometry as="geometry" x="880" y="150" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node3" value="Group signed contributions by feature. Check the predicted probability within 1e-5." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="1305" y="150" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head3" value="Tree SHAP" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#1a526e;strokeColor=#1a526e;spacing=5;">
+          <mxGeometry as="geometry" x="1305" y="150" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node4" value="SQLite stores the original probabilities, explanation_factors_json and audit event." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="30" y="395" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head4" value="Prediction store" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0c6c63;strokeColor=#0c6c63;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="395" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node5" value="SQLite model_versions stores the artifact path, version, publication time and metrics." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="455" y="395" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head5" value="Registry" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0c6c63;strokeColor=#0c6c63;spacing=5;">
+          <mxGeometry as="geometry" x="455" y="395" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node6" value="Verify model.joblib, metadata.json, the 100-row background and companion metadata." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="880" y="395" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head6" value="Model and companion" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0c6c63;strokeColor=#0c6c63;spacing=5;">
+          <mxGeometry as="geometry" x="880" y="395" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node7" value="Compute mean absolute contributions over held-out rows for each class." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="1305" y="395" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head7" value="Offline aggregation" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0c6c63;strokeColor=#0c6c63;spacing=5;">
+          <mxGeometry as="geometry" x="1305" y="395" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node8" value="Read stored factors for a specific prediction. Do not recompute history." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="30" y="640" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head8" value="Saved history" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0c6c63;strokeColor=#0c6c63;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="640" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node9" value="Verify version and artifact binding. Return the saved ranking for both authorized roles." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="455" y="640" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head9" value="Global summary API" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0c6c63;strokeColor=#0c6c63;spacing=5;">
+          <mxGeometry as="geometry" x="455" y="640" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node10" value="Read global_feature_importance.json from the version’s explainability/results folder." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="880" y="640" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head10" value="Global importance file" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0c6c63;strokeColor=#0c6c63;spacing=5;">
+          <mxGeometry as="geometry" x="880" y="640" width="265" height="38" />
+        </mxCell>
+        <mxCell id="node11" value="Compatibility failures prevent publication. Missing runtime evidence cannot be replaced with stale data." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#edf4fa;strokeColor=#edf4fa;spacing=5;spacingTop=36;">
+          <mxGeometry as="geometry" x="1305" y="640" width="265" height="159" />
+        </mxCell>
+        <mxCell id="head11" value="Publication checks" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#0c6c63;strokeColor=#0c6c63;spacing=5;">
+          <mxGeometry as="geometry" x="1305" y="640" width="265" height="38" />
+        </mxCell>
+        <mxCell id="edge0" value="HTTP / JSON" parent="1" source="node0" target="node1" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge1" value="student row" parent="1" source="node1" target="node2" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge2" value="class + row" parent="1" source="node2" target="node3" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge3" value="lookup" parent="1" source="node1" target="node5" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge4" value="load and verify" parent="1" source="node2" target="node6" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge5" value="same model" parent="1" source="node6" target="node7" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge6" value="read" parent="1" source="node9" target="node10" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge7" value="factors" parent="1" source="node4" target="node8" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge8" value="version" parent="1" source="node5" target="node9" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge9" value="save" parent="1" source="node1" target="node4" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.1;exitY=1;entryX=0.9;entryY=0;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge10" value="export" parent="1" source="node7" target="node10" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.1;exitY=1;entryX=0.9;entryY=0;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge15" value="resolve" parent="1" source="node2" target="node5" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.1;exitY=1;entryX=0.9;entryY=0;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge16" value="summary" parent="1" source="node1" target="node9" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.92;exitY=1;entryX=0.92;entryY=0;endArrow=block;">
+          <mxGeometry as="geometry" relative="1">
+            <Array as="points">
+              <mxPoint x="699" y="340" />
+              <mxPoint x="751" y="340" />
+              <mxPoint x="751" y="608" />
+              <mxPoint x="699" y="608" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge17" value="validate" parent="1" source="node11" target="node7" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

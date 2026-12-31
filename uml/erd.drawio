@@ -1,37 +1,117 @@
-<mxfile host="app.diagrams.net" type="device">
-  <diagram id="erd" name="Entity Relationship Diagram">
-    <mxGraphModel dx="1700" dy="1300" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1300">
+<mxfile host="app.diagrams.net">
+  <diagram name="erd" id="erd">
+    <mxGraphModel pageWidth="1700" pageHeight="1460" grid="1" gridSize="10" page="1">
       <root>
-        <mxCell id="0"/><mxCell id="1" parent="0"/>
-        <mxCell id="title" value="Entity Relationship Diagram - AI Student Success and Dropout-Risk Support System" style="text;html=1;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="220" y="25" width="1260" height="45" as="geometry"/></mxCell>
-        <mxCell id="note" value="Implemented prediction integrity: model output is immutable; an Advisor review is stored separately and is append-only. Identities are synthetic; actual outcomes are retained for demonstration/evaluation only." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1"><mxGeometry x="300" y="80" width="1100" height="50" as="geometry"/></mxCell>
-
-        <mxCell id="user" value="&lt;b&gt;USER&lt;/b&gt;&lt;hr/&gt;&lt;b&gt;PK&lt;/b&gt; user_id : UUID&lt;br/&gt;username : String (unique)&lt;br/&gt;password_hash : String&lt;br/&gt;display_name : String&lt;br/&gt;role : Advisor | Administrator&lt;br/&gt;is_active : Boolean&lt;br/&gt;created_at : DateTime" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1f0ff;strokeColor=#6c8ebf;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1"><mxGeometry x="60" y="170" width="360" height="235" as="geometry"/></mxCell>
-        <mxCell id="student" value="&lt;b&gt;STUDENT_RECORD&lt;/b&gt;&lt;hr/&gt;&lt;b&gt;PK&lt;/b&gt; student_id : String (synthetic)&lt;br/&gt;synthetic_name : String&lt;br/&gt;course : String&lt;br/&gt;feature_values : JSON / structured fields&lt;br/&gt;actual_outcome : OutcomeClass&lt;br/&gt;created_at : DateTime" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1f0ff;strokeColor=#6c8ebf;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1"><mxGeometry x="650" y="170" width="400" height="225" as="geometry"/></mxCell>
-        <mxCell id="model" value="&lt;b&gt;MODEL_VERSION&lt;/b&gt;&lt;hr/&gt;&lt;b&gt;PK&lt;/b&gt; model_version_id : String&lt;br/&gt;artifact_path : String&lt;br/&gt;artifact_sha256 : String&lt;br/&gt;published_at : DateTime&lt;br/&gt;dataset_id / fingerprint : String&lt;br/&gt;feature_schema : JSON&lt;br/&gt;preprocessing_config : JSON&lt;br/&gt;split_config / random_seed : JSON / Integer&lt;br/&gt;intended_use : Text&lt;br/&gt;macro_f1 : Decimal&lt;br/&gt;per_class_recall : JSON&lt;br/&gt;confusion_matrix : JSON&lt;br/&gt;limitations : Text&lt;br/&gt;global_feature_summary : JSON" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1f0ff;strokeColor=#6c8ebf;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1"><mxGeometry x="1240" y="170" width="400" height="410" as="geometry"/></mxCell>
-
-        <mxCell id="prediction" value="&lt;b&gt;PREDICTION (immutable model output)&lt;/b&gt;&lt;hr/&gt;&lt;b&gt;PK&lt;/b&gt; prediction_id : UUID&lt;br/&gt;&lt;b&gt;FK&lt;/b&gt; student_id : String&lt;br/&gt;&lt;b&gt;FK&lt;/b&gt; requested_by_user_id : UUID&lt;br/&gt;&lt;b&gt;FK&lt;/b&gt; model_version_id : String&lt;br/&gt;predicted_outcome : OutcomeClass&lt;br/&gt;prob_dropout : Decimal&lt;br/&gt;prob_enrolled : Decimal&lt;br/&gt;prob_graduate : Decimal&lt;br/&gt;explanation_factors : JSON / structured rows&lt;br/&gt;generated_at : DateTime" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1"><mxGeometry x="600" y="485" width="500" height="285" as="geometry"/></mxCell>
-        <mxCell id="predictionReview" value="&lt;b&gt;PREDICTION_REVIEW (append-only)&lt;/b&gt;&lt;hr/&gt;&lt;b&gt;PK&lt;/b&gt; review_id : UUID&lt;br/&gt;&lt;b&gt;FK, UNIQUE&lt;/b&gt; prediction_id : UUID&lt;br/&gt;&lt;b&gt;FK&lt;/b&gt; reviewed_by_user_id : UUID&lt;br/&gt;action : Accepted | Overridden | Dismissed&lt;br/&gt;human_reviewed_outcome : OutcomeClass?&lt;br/&gt;reason : Text? (required for override/dismiss)&lt;br/&gt;reviewed_at : DateTime&lt;br/&gt;&lt;br/&gt;One review per prediction; original prediction is unchanged." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fce5cd;strokeColor=#d79b00;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1"><mxGeometry x="1130" y="610" width="460" height="250" as="geometry"/></mxCell>
-
-        <mxCell id="followup" value="&lt;b&gt;FOLLOW_UP_ACTION&lt;/b&gt;&lt;hr/&gt;&lt;b&gt;PK&lt;/b&gt; action_id : UUID&lt;br/&gt;&lt;b&gt;FK&lt;/b&gt; student_id : String&lt;br/&gt;&lt;b&gt;FK&lt;/b&gt; created_by_user_id : UUID&lt;br/&gt;&lt;b&gt;FK?&lt;/b&gt; assignee_user_id : UUID&lt;br/&gt;&lt;b&gt;FK?&lt;/b&gt; prediction_id : UUID&lt;br/&gt;action_type : String&lt;br/&gt;due_date : Date?&lt;br/&gt;status : FollowUpStatus&lt;br/&gt;created_at : DateTime&lt;br/&gt;updated_at : DateTime" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1f0ff;strokeColor=#6c8ebf;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1"><mxGeometry x="60" y="850" width="420" height="260" as="geometry"/></mxCell>
-        <mxCell id="history" value="&lt;b&gt;FOLLOW_UP_STATUS_HISTORY&lt;/b&gt;&lt;hr/&gt;&lt;b&gt;PK&lt;/b&gt; history_id : UUID&lt;br/&gt;&lt;b&gt;FK&lt;/b&gt; action_id : UUID&lt;br/&gt;&lt;b&gt;FK&lt;/b&gt; changed_by_user_id : UUID&lt;br/&gt;event_type : CREATED | STATUS_CHANGED | NOTE_ADDED&lt;br/&gt;old_status : FollowUpStatus?&lt;br/&gt;new_status : FollowUpStatus?&lt;br/&gt;note : Text?&lt;br/&gt;changed_at : DateTime" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1f0ff;strokeColor=#6c8ebf;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1"><mxGeometry x="650" y="880" width="420" height="260" as="geometry"/></mxCell>
-        <mxCell id="audit" value="&lt;b&gt;AUDIT_EVENT&lt;/b&gt;&lt;hr/&gt;&lt;b&gt;PK&lt;/b&gt; event_id : UUID&lt;br/&gt;&lt;b&gt;FK&lt;/b&gt; actor_user_id : UUID&lt;br/&gt;action : String&lt;br/&gt;target_type : String&lt;br/&gt;target_id : String (polymorphic)&lt;br/&gt;occurred_at : DateTime&lt;br/&gt;details : JSON" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e1f0ff;strokeColor=#6c8ebf;fontSize=13;align=left;verticalAlign=top;spacing=10;" vertex="1" parent="1"><mxGeometry x="1240" y="850" width="400" height="230" as="geometry"/></mxCell>
-
-        <mxCell id="e1" value="requested by" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeWidth=1.5;strokeColor=#555555;exitX=1;exitY=0.35;entryX=0;entryY=0.18;" edge="1" parent="1" source="user" target="prediction"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="500" y="252"/><mxPoint x="500" y="549"/></Array></mxGeometry></mxCell>
-        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeWidth=1.5;strokeColor=#555555;" edge="1" parent="1" source="student" target="prediction"><mxGeometry relative="1" as="geometry"/></mxCell>
-        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeWidth=1.5;strokeColor=#555555;" edge="1" parent="1" source="model" target="prediction"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1160" y="290"/><mxPoint x="1160" y="680"/></Array></mxGeometry></mxCell>
-        <mxCell id="e4" value="created by" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeWidth=1.5;strokeColor=#555555;exitX=1;exitY=0.75;entryX=1;entryY=0.25;" edge="1" parent="1" source="user" target="followup"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="510" y="346"/><mxPoint x="510" y="915"/></Array></mxGeometry></mxCell>
-        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeWidth=1.5;strokeColor=#555555;exitX=0;exitY=0.5;entryX=1;entryY=0.15;" edge="1" parent="1" source="student" target="followup"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="550" y="280"/><mxPoint x="550" y="889"/></Array></mxGeometry></mxCell>
-        <mxCell id="e6" value="optional prediction link" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERzeroToOne;startFill=0;endArrow=ERzeroToMany;endFill=0;strokeWidth=1.5;strokeColor=#555555;dashed=1;dashPattern=6 4;exitX=1;exitY=0.85;entryX=1;entryY=0.9;" edge="1" parent="1" source="prediction" target="followup"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1160" y="770"/><mxPoint x="1160" y="1080"/><mxPoint x="500" y="1080"/></Array></mxGeometry></mxCell>
-        <mxCell id="predictionReviewPrediction" value="one review per original prediction" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERzeroToOne;endFill=0;strokeWidth=1.5;strokeColor=#555555;" edge="1" parent="1" source="prediction" target="predictionReview"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1110" y="520"/><mxPoint x="1110" y="700"/></Array></mxGeometry></mxCell>
-        <mxCell id="predictionReviewActor" value="reviewed by" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeWidth=1.5;strokeColor=#555555;" edge="1" parent="1" source="user" target="predictionReview"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="470" y="300"/><mxPoint x="470" y="850"/><mxPoint x="1120" y="850"/></Array></mxGeometry></mxCell>
-        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERzeroToMany;endFill=0;strokeWidth=1.5;strokeColor=#555555;" edge="1" parent="1" source="followup" target="history"><mxGeometry relative="1" as="geometry"/></mxCell>
-        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeWidth=1.5;strokeColor=#555555;" edge="1" parent="1" source="user" target="audit"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="245" y="140"/><mxPoint x="1680" y="140"/><mxPoint x="1680" y="965"/></Array></mxGeometry></mxCell>
-        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERone;startFill=0;endArrow=ERmany;endFill=0;strokeWidth=1.5;strokeColor=#555555;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" edge="1" parent="1" source="user" target="history"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="30" y="287"/><mxPoint x="30" y="1190"/><mxPoint x="860" y="1190"/></Array></mxGeometry></mxCell>
-        <mxCell id="e10" value="assigned to (optional)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=ERzeroToOne;startFill=0;endArrow=ERzeroToMany;endFill=0;strokeWidth=1.5;strokeColor=#555555;dashed=1;dashPattern=6 4;exitX=0.7;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="user" target="followup"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="310" y="440"/><mxPoint x="310" y="810"/></Array></mxGeometry></mxCell>
-
-        <mxCell id="legend" value="&lt;b&gt;Keys&lt;/b&gt;&lt;br/&gt;PK = primary key&lt;br/&gt;FK = foreign key&lt;br/&gt;? = nullable / optional&lt;br/&gt;JSON = structured data" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#999999;fontSize=12;align=left;verticalAlign=middle;spacing=10;" vertex="1" parent="1"><mxGeometry x="1280" y="1100" width="320" height="85" as="geometry"/></mxCell>
-        <mxCell id="relNote" value="One bar = one; crow’s foot = many; circle = optional (zero). AUDIT_EVENT.target_id is polymorphic and has no single-table foreign key." style="text;html=1;align=center;verticalAlign=middle;fontSize=12;" vertex="1" parent="1"><mxGeometry x="280" y="1220" width="900" height="40" as="geometry"/></mxCell>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="SE-GP02    /    SQLite data model" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=24;fontStyle=1;fontColor=#ffffff;fillColor=#153451;strokeColor=#153451;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="15" width="1640" height="54" />
+        </mxCell>
+        <mxCell id="subtitle" value="PK   primary key      •      FK   foreign key      •      UQ   unique      •      ?   nullable      •      JSON fields and ISO dates are stored as TEXT" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#e6eff8;strokeColor=#e6eff8;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="69" width="1640" height="45" />
+        </mxCell>
+        <mxCell id="model_versions" value="PK model_version_id  ·  TEXT&#10;artifact_path  ·  TEXT&#10;published_at  ·  TEXT&#10;intended_use  ·  TEXT&#10;macro_f1  ·  REAL?&#10;per_class_recall_json  ·  TEXT&#10;confusion_matrix_json  ·  TEXT&#10;limitations  ·  TEXT&#10;global_feature_summary_json  ·  TEXT" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#16334b;fillColor=#f2f6fb;strokeColor=#f2f6fb;spacing=5;align=left;spacingLeft=13;verticalAlign=top;spacingTop=41;strokeColor=#99afc7;">
+          <mxGeometry as="geometry" x="30" y="155" width="440" height="340" />
+        </mxCell>
+        <mxCell id="model_versionsTitle" value="model_versions" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#ffffff;fillColor=#25496f;strokeColor=#25496f;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="155" width="440" height="36" />
+        </mxCell>
+        <mxCell id="predictions" value="PK prediction_id  ·  TEXT&#10;FK student_id  ·  TEXT&#10;FK requested_by_user_id  ·  INTEGER&#10;FK model_version_id  ·  TEXT&#10;predicted_outcome  ·  TEXT&#10;override_outcome  ·  TEXT?&#10;prob_dropout  ·  REAL&#10;prob_enrolled  ·  REAL&#10;prob_graduate  ·  REAL&#10;explanation_factors_json  ·  TEXT&#10;generated_at  ·  TEXT&#10;decision_status  ·  TEXT&#10;decision_reason  ·  TEXT?&#10;decision_at  ·  TEXT?" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#16334b;fillColor=#f2f6fb;strokeColor=#f2f6fb;spacing=5;align=left;spacingLeft=13;verticalAlign=top;spacingTop=41;strokeColor=#99afc7;">
+          <mxGeometry as="geometry" x="630" y="155" width="440" height="340" />
+        </mxCell>
+        <mxCell id="predictionsTitle" value="predictions" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#ffffff;fillColor=#25496f;strokeColor=#25496f;spacing=5;">
+          <mxGeometry as="geometry" x="630" y="155" width="440" height="36" />
+        </mxCell>
+        <mxCell id="students" value="PK id  ·  INTEGER&#10;UQ student_id  ·  TEXT&#10;synthetic_name  ·  TEXT&#10;course  ·  TEXT?&#10;outcome  ·  TEXT?&#10;features_json  ·  TEXT&#10;created_at  ·  TEXT" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#16334b;fillColor=#f2f6fb;strokeColor=#f2f6fb;spacing=5;align=left;spacingLeft=13;verticalAlign=top;spacingTop=41;strokeColor=#99afc7;">
+          <mxGeometry as="geometry" x="1230" y="155" width="440" height="340" />
+        </mxCell>
+        <mxCell id="studentsTitle" value="students" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#ffffff;fillColor=#25496f;strokeColor=#25496f;spacing=5;">
+          <mxGeometry as="geometry" x="1230" y="155" width="440" height="36" />
+        </mxCell>
+        <mxCell id="prediction_reviews" value="PK review_id  ·  TEXT&#10;FK UQ prediction_id  ·  TEXT&#10;FK reviewed_by_user_id  ·  INTEGER&#10;action  ·  TEXT&#10;human_reviewed_outcome  ·  TEXT?&#10;reason  ·  TEXT?&#10;reviewed_at  ·  TEXT" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#16334b;fillColor=#f2f6fb;strokeColor=#f2f6fb;spacing=5;align=left;spacingLeft=13;verticalAlign=top;spacingTop=41;strokeColor=#99afc7;">
+          <mxGeometry as="geometry" x="30" y="640" width="440" height="275" />
+        </mxCell>
+        <mxCell id="prediction_reviewsTitle" value="prediction_reviews" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#ffffff;fillColor=#0d706b;strokeColor=#0d706b;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="640" width="440" height="36" />
+        </mxCell>
+        <mxCell id="users" value="PK id  ·  INTEGER&#10;UQ email  ·  TEXT&#10;full_name  ·  TEXT&#10;password_hash  ·  TEXT&#10;role  ·  TEXT&#10;is_active  ·  INTEGER&#10;created_at  ·  TEXT" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#16334b;fillColor=#f2f6fb;strokeColor=#f2f6fb;spacing=5;align=left;spacingLeft=13;verticalAlign=top;spacingTop=41;strokeColor=#99afc7;">
+          <mxGeometry as="geometry" x="630" y="640" width="440" height="275" />
+        </mxCell>
+        <mxCell id="usersTitle" value="users" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#ffffff;fillColor=#25496f;strokeColor=#25496f;spacing=5;">
+          <mxGeometry as="geometry" x="630" y="640" width="440" height="36" />
+        </mxCell>
+        <mxCell id="follow_up_actions" value="PK action_id  ·  TEXT&#10;FK student_id  ·  TEXT&#10;FK created_by_user_id  ·  INTEGER&#10;FK assignee_user_id  ·  INTEGER&#10;FK prediction_id  ·  TEXT?&#10;action_type  ·  TEXT&#10;due_date  ·  TEXT&#10;status  ·  TEXT&#10;created_at  ·  TEXT&#10;updated_at  ·  TEXT" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#16334b;fillColor=#f2f6fb;strokeColor=#f2f6fb;spacing=5;align=left;spacingLeft=13;verticalAlign=top;spacingTop=41;strokeColor=#99afc7;">
+          <mxGeometry as="geometry" x="1230" y="640" width="440" height="275" />
+        </mxCell>
+        <mxCell id="follow_up_actionsTitle" value="follow_up_actions" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#ffffff;fillColor=#0d706b;strokeColor=#0d706b;spacing=5;">
+          <mxGeometry as="geometry" x="1230" y="640" width="440" height="36" />
+        </mxCell>
+        <mxCell id="sessions" value="PK token_hash  ·  TEXT&#10;FK user_id  ·  INTEGER&#10;expires_at  ·  TEXT&#10;created_at  ·  TEXT" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#16334b;fillColor=#f2f6fb;strokeColor=#f2f6fb;spacing=5;align=left;spacingLeft=13;verticalAlign=top;spacingTop=41;strokeColor=#99afc7;">
+          <mxGeometry as="geometry" x="30" y="1050" width="440" height="220" />
+        </mxCell>
+        <mxCell id="sessionsTitle" value="sessions" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#ffffff;fillColor=#25496f;strokeColor=#25496f;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="1050" width="440" height="36" />
+        </mxCell>
+        <mxCell id="audit_events" value="PK event_id  ·  TEXT&#10;FK actor_user_id  ·  INTEGER&#10;action  ·  TEXT&#10;target_type  ·  TEXT&#10;target_id  ·  TEXT&#10;occurred_at  ·  TEXT&#10;details_json  ·  TEXT" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#16334b;fillColor=#f2f6fb;strokeColor=#f2f6fb;spacing=5;align=left;spacingLeft=13;verticalAlign=top;spacingTop=41;strokeColor=#99afc7;">
+          <mxGeometry as="geometry" x="630" y="1050" width="440" height="220" />
+        </mxCell>
+        <mxCell id="audit_eventsTitle" value="audit_events" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#ffffff;fillColor=#25496f;strokeColor=#25496f;spacing=5;">
+          <mxGeometry as="geometry" x="630" y="1050" width="440" height="36" />
+        </mxCell>
+        <mxCell id="follow_up_status_history" value="PK history_id  ·  TEXT&#10;FK action_id  ·  TEXT&#10;FK changed_by_user_id  ·  INTEGER&#10;event_type  ·  TEXT&#10;old_status  ·  TEXT?&#10;new_status  ·  TEXT?&#10;note  ·  TEXT?&#10;changed_at  ·  TEXT" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#16334b;fillColor=#f2f6fb;strokeColor=#f2f6fb;spacing=5;align=left;spacingLeft=13;verticalAlign=top;spacingTop=41;strokeColor=#99afc7;">
+          <mxGeometry as="geometry" x="1230" y="1050" width="440" height="220" />
+        </mxCell>
+        <mxCell id="follow_up_status_historyTitle" value="follow_up_status_history" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=17;fontStyle=1;fontColor=#ffffff;fillColor=#0d706b;strokeColor=#0d706b;spacing=5;">
+          <mxGeometry as="geometry" x="1230" y="1050" width="440" height="36" />
+        </mxCell>
+        <mxCell id="edge0" value="model" parent="1" source="model_versions" target="predictions" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.42;entryX=0;entryY=0.42;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge1" value="student" parent="1" source="students" target="predictions" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0;exitY=0.42;entryX=1;entryY=0.42;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge2" value="requests" parent="1" source="users" target="predictions" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge3" value="review" parent="1" source="predictions" target="prediction_reviews" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0;exitY=0.84;entryX=0.83;entryY=0;startArrow=ERmandOne;endArrow=ERzeroToOne;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge4" value="reviews" parent="1" source="users" target="prediction_reviews" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0;exitY=0.45;entryX=1;entryY=0.45;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge5" value="student" parent="1" source="students" target="follow_up_actions" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.6;exitY=1;entryX=0.6;entryY=0;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge6" value="linked estimate" parent="1" source="predictions" target="follow_up_actions" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.84;entryX=0.17;entryY=0;startArrow=ERzeroToOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge7" value="creates" parent="1" source="users" target="follow_up_actions" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.31;entryX=0;entryY=0.31;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge8" value="assigned" parent="1" source="users" target="follow_up_actions" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.72;entryX=0;entryY=0.72;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge9" value="sessions" parent="1" source="users" target="sessions" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0;exitY=0.88;entryX=0.83;entryY=0;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge10" value="actor" parent="1" source="users" target="audit_events" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge11" value="changes" parent="1" source="users" target="follow_up_status_history" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=1;exitY=0.88;entryX=0.17;entryY=0;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="edge12" value="history" parent="1" source="follow_up_actions" target="follow_up_status_history" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.6;exitY=1;entryX=0.6;entryY=0;startArrow=ERmandOne;endArrow=ERzeroToMany;startSize=14;endSize=14;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="legend0" value="Metadata file   /   metadata.json&#10;Dataset and model hashes, feature list, preprocessing, split and seed. Background provenance lives in background_metadata.json." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#154d45;fillColor=#e8f4ef;strokeColor=#e8f4ef;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="1310" width="530" height="115" />
+        </mxCell>
+        <mxCell id="legend1" value="Immutable estimate   /   one optional review&#10;Accept keeps the class. Override requires a class and reason. Dismiss requires a reason and has no reviewed class. Legacy decision columns are retained." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#154d45;fillColor=#e8f4ef;strokeColor=#e8f4ef;spacing=5;">
+          <mxGeometry as="geometry" x="585" y="1310" width="530" height="115" />
+        </mxCell>
+        <mxCell id="legend2" value="Advisor and Administrator are user roles.&#10;Student references use students.student_id.&#10;Follow-ups progress from Open to In progress, Resolved and Closed." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#154d45;fillColor=#e8f4ef;strokeColor=#e8f4ef;spacing=5;">
+          <mxGeometry as="geometry" x="1140" y="1310" width="530" height="115" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>

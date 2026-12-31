@@ -1,145 +1,143 @@
-<?xml version="1.0" encoding="utf-8"?>
-<mxfile host="app.diagrams.net" type="device">
-  <diagram id="sequence-08" name="08 Override or Dismiss Estimate">
-    <mxGraphModel fold="1" pageWidth="1600" dx="1600" tooltips="1" guides="1" connect="1" grid="1" pageHeight="1200" dy="1200" gridSize="10" pageScale="1" page="1" arrows="1">
+<mxfile host="app.diagrams.net">
+  <diagram name="08_override_dismiss_estimate" id="08_override_dismiss_estimate">
+    <mxGraphModel pageWidth="1200" pageHeight="1005" grid="1" gridSize="10" page="1">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="08 Accept, Override, or Dismiss Prediction" style="text;html=1;align=center;verticalAlign=middle;fontSize=22;fontStyle=1;" parent="1" vertex="1">
-          <mxGeometry x="100" y="20" width="1400" height="44" as="geometry" />
+        <mxCell id="title" value="08    /    Accept, override or dismiss an estimate" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=24;fontStyle=1;fontColor=#ffffff;fillColor=#153451;strokeColor=#153451;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="15" width="1140" height="54" />
         </mxCell>
-        <mxCell id="p0" value="Advisor" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1F4E78;strokeColor=#17365D;fontColor=#FFFFFF;fontSize=13;fontStyle=1;" parent="1" vertex="1">
-          <mxGeometry x="40" y="105" width="180" height="56" as="geometry" />
+        <mxCell id="subtitle" value="Solid arrows show requests. Dashed arrows show responses. Checks are shown on the responsible lifeline." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#153451;fillColor=#e6eff8;strokeColor=#e6eff8;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="69" width="1140" height="45" />
         </mxCell>
-        <mxCell id="life0" style="edgeStyle=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#9EADBA;strokeWidth=1;startArrow=none;endArrow=none;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="130" y="161" as="sourcePoint" />
-            <mxPoint x="130" y="878" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="actor0" value="Advisor" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#22516c;strokeColor=#22516c;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="130" width="240" height="48" />
         </mxCell>
-        <mxCell id="p1" value="Web Dashboard" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D6E7F8;strokeColor=#6C8EBF;fontColor=#222222;fontSize=13;" parent="1" vertex="1">
-          <mxGeometry x="487" y="105" width="180" height="56" as="geometry" />
+        <mxCell id="life0" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="150" y="178" width="1" height="740" />
         </mxCell>
-        <mxCell id="life1" style="edgeStyle=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#9EADBA;strokeWidth=1;startArrow=none;endArrow=none;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="577" y="161" as="sourcePoint" />
-            <mxPoint x="577" y="878" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="actor1" value="Streamlit" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#22516c;strokeColor=#22516c;spacing=5;">
+          <mxGeometry as="geometry" x="330" y="130" width="240" height="48" />
         </mxCell>
-        <mxCell id="p2" value="Application API" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#D6E7F8;strokeColor=#6C8EBF;fontColor=#222222;fontSize=13;" parent="1" vertex="1">
-          <mxGeometry x="933" y="105" width="180" height="56" as="geometry" />
+        <mxCell id="life1" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="450" y="178" width="1" height="740" />
         </mxCell>
-        <mxCell id="life2" style="edgeStyle=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#9EADBA;strokeWidth=1;startArrow=none;endArrow=none;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1023" y="161" as="sourcePoint" />
-            <mxPoint x="1023" y="878" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="actor2" value="FastAPI" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#22516c;strokeColor=#22516c;spacing=5;">
+          <mxGeometry as="geometry" x="630" y="130" width="240" height="48" />
         </mxCell>
-        <mxCell id="p3" value="Application Database" style="shape=cylinder;whiteSpace=wrap;html=1;boundedLbl=1;fillColor=#D5E8D4;strokeColor=#82B366;fontColor=#222222;fontSize=13;" parent="1" vertex="1">
-          <mxGeometry x="1380" y="105" width="180" height="56" as="geometry" />
+        <mxCell id="life2" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="750" y="178" width="1" height="740" />
         </mxCell>
-        <mxCell id="life3" style="edgeStyle=none;html=1;dashed=1;dashPattern=6 4;strokeColor=#9EADBA;strokeWidth=1;startArrow=none;endArrow=none;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1470" y="161" as="sourcePoint" />
-            <mxPoint x="1470" y="878" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="actor3" value="SQLite" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=1;fontColor=#ffffff;fillColor=#22516c;strokeColor=#22516c;spacing=5;">
+          <mxGeometry as="geometry" x="930" y="130" width="240" height="48" />
         </mxCell>
-        <mxCell id="msg0" style="edgeStyle=none;html=1;strokeColor=#333333;strokeWidth=1.2;startArrow=none;endArrow=block;endFill=1;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="130" y="240" as="sourcePoint" />
-            <mxPoint x="577" y="240" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="life3" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="1050" y="178" width="1" height="740" />
         </mxCell>
-        <mxCell id="label0" value="Choose accept, override, or dismiss; supply required details" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="174" y="216" width="360" height="22" as="geometry" />
+        <mxCell id="a0" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="150" y="236" width="1" height="1" />
         </mxCell>
-        <mxCell id="msg1" style="edgeStyle=none;html=1;strokeColor=#333333;strokeWidth=1.2;startArrow=none;endArrow=block;endFill=1;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="577" y="302" as="sourcePoint" />
-            <mxPoint x="1023" y="302" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="b0" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="450" y="236" width="1" height="1" />
         </mxCell>
-        <mxCell id="label1" value="Submit decision and reason" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="620" y="278" width="360" height="22" as="geometry" />
+        <mxCell id="edge0" value="" parent="1" source="a0" target="b0" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="msg2" style="edgeStyle=none;html=1;strokeColor=#333333;strokeWidth=1.2;startArrow=none;endArrow=block;endFill=1;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1023" y="364" as="sourcePoint" />
-            <mxPoint x="1470" y="364" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="step0" value="Select a saved prediction and action" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#123b55;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;">
+          <mxGeometry as="geometry" x="157" y="191" width="286" height="40" />
         </mxCell>
-        <mxCell id="label2" value="Read existing prediction" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="1066" y="340" width="360" height="22" as="geometry" />
+        <mxCell id="a1" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="450" y="311" width="1" height="1" />
         </mxCell>
-        <mxCell id="msg3" style="edgeStyle=none;html=1;strokeColor=#333333;strokeWidth=1.2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=open;endFill=0;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1470" y="426" as="sourcePoint" />
-            <mxPoint x="1023" y="426" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="b1" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="750" y="311" width="1" height="1" />
         </mxCell>
-        <mxCell id="label3" value="Return original estimate" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="1066" y="402" width="360" height="22" as="geometry" />
+        <mxCell id="edge1" value="" parent="1" source="a1" target="b1" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="msg4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#333333;strokeWidth=1.2;startArrow=none;endArrow=block;endFill=1;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1023" y="488" as="sourcePoint" />
-            <Array as="points">
-              <mxPoint x="28" y="1063" />
-              <mxPoint x="488" y="1063" />
-            </Array>
-            <mxPoint x="1023" y="488" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="step1" value="POST /predictions/{id}/{action}" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#123b55;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;">
+          <mxGeometry as="geometry" x="457" y="266" width="286" height="40" />
         </mxCell>
-        <mxCell id="label4" value="Validate review action, outcome, and required reason" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="1061" y="464" width="185" height="22" as="geometry" />
+        <mxCell id="check2" value="Require Advisor role and valid action" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#11584f;fillColor=#daf1e9;strokeColor=#daf1e9;spacing=5;">
+          <mxGeometry as="geometry" x="611" y="337" width="278" height="58" />
         </mxCell>
-        <mxCell id="msg5" style="edgeStyle=none;html=1;strokeColor=#333333;strokeWidth=1.2;startArrow=none;endArrow=block;endFill=1;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1023" y="550" as="sourcePoint" />
-            <mxPoint x="1470" y="550" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="a3" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="750" y="461" width="1" height="1" />
         </mxCell>
-        <mxCell id="label5" value="Insert append-only review with human-reviewed outcome" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="1066" y="526" width="360" height="22" as="geometry" />
+        <mxCell id="b3" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="1050" y="461" width="1" height="1" />
         </mxCell>
-        <mxCell id="msg6" style="edgeStyle=none;html=1;strokeColor=#333333;strokeWidth=1.2;startArrow=none;endArrow=block;endFill=1;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1023" y="612" as="sourcePoint" />
-            <mxPoint x="1470" y="612" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="edge3" value="" parent="1" source="a3" target="b3" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="label6" value="Write audit event with actor" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="1066" y="588" width="360" height="22" as="geometry" />
+        <mxCell id="step3" value="Read original and check review history" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#123b55;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;">
+          <mxGeometry as="geometry" x="757" y="416" width="286" height="40" />
         </mxCell>
-        <mxCell id="msg7" style="edgeStyle=none;html=1;strokeColor=#333333;strokeWidth=1.2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=open;endFill=0;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1470" y="674" as="sourcePoint" />
-            <mxPoint x="1023" y="674" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="a4" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="1050" y="536" width="1" height="1" />
         </mxCell>
-        <mxCell id="label7" value="Confirm review and original prediction unchanged" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="1066" y="650" width="360" height="22" as="geometry" />
+        <mxCell id="b4" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="750" y="536" width="1" height="1" />
         </mxCell>
-        <mxCell id="msg8" style="edgeStyle=none;html=1;strokeColor=#333333;strokeWidth=1.2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=open;endFill=0;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="1023" y="736" as="sourcePoint" />
-            <mxPoint x="577" y="736" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="edge4" value="" parent="1" source="a4" target="b4" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;endArrow=open;dashed=1;">
+          <mxGeometry as="geometry" relative="1" />
         </mxCell>
-        <mxCell id="label8" value="Return original prediction plus separate review" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="620" y="712" width="360" height="22" as="geometry" />
+        <mxCell id="step4" value="Prediction and review state" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#123b55;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;">
+          <mxGeometry as="geometry" x="757" y="491" width="286" height="40" />
         </mxCell>
-        <mxCell id="msg9" style="edgeStyle=none;html=1;strokeColor=#333333;strokeWidth=1.2;dashed=1;dashPattern=6 4;startArrow=none;endArrow=open;endFill=0;" parent="1" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <mxPoint x="577" y="798" as="sourcePoint" />
-            <mxPoint x="130" y="798" as="targetPoint" />
-          </mxGeometry>
+        <mxCell id="check5" value="Accept uses original. Override requires a class and reason. Dismiss requires a reason and stores no class." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#11584f;fillColor=#daf1e9;strokeColor=#daf1e9;spacing=5;">
+          <mxGeometry as="geometry" x="611" y="562" width="278" height="58" />
         </mxCell>
-        <mxCell id="label9" value="Display model output and human-reviewed outcome separately" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=none;" parent="1" vertex="1">
-          <mxGeometry x="174" y="774" width="360" height="22" as="geometry" />
+        <mxCell id="a6" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="750" y="686" width="1" height="1" />
         </mxCell>
-        <mxCell id="note" value="Accept derives the human-reviewed outcome from the original class. Override/dismiss require a reason. A repeated review is rejected; original class, probabilities, model version, ID, and timestamp remain unchanged." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#D6B656;fontSize=12;align=left;verticalAlign=middle;spacing=8;" parent="1" vertex="1">
-          <mxGeometry x="110" y="892" width="1380" height="64" as="geometry" />
+        <mxCell id="b6" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="1050" y="686" width="1" height="1" />
+        </mxCell>
+        <mxCell id="edge6" value="" parent="1" source="a6" target="b6" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;endArrow=block;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="step6" value="Insert one review and audit event in the same transaction" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#123b55;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;">
+          <mxGeometry as="geometry" x="757" y="641" width="286" height="40" />
+        </mxCell>
+        <mxCell id="a7" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="1050" y="761" width="1" height="1" />
+        </mxCell>
+        <mxCell id="b7" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="750" y="761" width="1" height="1" />
+        </mxCell>
+        <mxCell id="edge7" value="" parent="1" source="a7" target="b7" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;endArrow=open;dashed=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="step7" value="Commit without changing model output" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#123b55;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;">
+          <mxGeometry as="geometry" x="757" y="716" width="286" height="40" />
+        </mxCell>
+        <mxCell id="a8" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="750" y="836" width="1" height="1" />
+        </mxCell>
+        <mxCell id="b8" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="450" y="836" width="1" height="1" />
+        </mxCell>
+        <mxCell id="edge8" value="" parent="1" source="a8" target="b8" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;endArrow=open;dashed=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="step8" value="Return review linked to prediction ID" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#123b55;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;">
+          <mxGeometry as="geometry" x="457" y="791" width="286" height="40" />
+        </mxCell>
+        <mxCell id="a9" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="450" y="911" width="1" height="1" />
+        </mxCell>
+        <mxCell id="b9" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=16;fontStyle=0;fontColor=#172e48;fillColor=#aabfd3;strokeColor=#aabfd3;spacing=5;">
+          <mxGeometry as="geometry" x="150" y="911" width="1" height="1" />
+        </mxCell>
+        <mxCell id="edge9" value="" parent="1" source="a9" target="b9" edge="1" style="edgeStyle=none;rounded=0;strokeColor=#47617c;strokeWidth=1.6;fontFamily=Arial;fontSize=14;fontColor=#17324d;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0.5;entryX=0.5;entryY=0.5;endArrow=open;dashed=1;">
+          <mxGeometry as="geometry" relative="1" />
+        </mxCell>
+        <mxCell id="step9" value="Show the original class and human decision separately" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#123b55;fillColor=#ffffff;strokeColor=#ffffff;spacing=5;">
+          <mxGeometry as="geometry" x="157" y="866" width="286" height="40" />
+        </mxCell>
+        <mxCell id="note" value="A second review is rejected. The original class, probabilities, version, timestamp and prediction ID remain unchanged." parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fontFamily=Arial;fontSize=15;fontStyle=0;fontColor=#674313;fillColor=#fff2d5;strokeColor=#fff2d5;spacing=5;">
+          <mxGeometry as="geometry" x="30" y="932" width="1140" height="65" />
         </mxCell>
       </root>
     </mxGraphModel>

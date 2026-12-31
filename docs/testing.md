@@ -1,5 +1,49 @@
 # Verification status
 
+## Release audit evidence
+
+The two runs below had different scopes. Both used Windows 11, CPython 3.13.0, the pinned environment, isolated SQLite databases and the optional training and SHAP reproduction directories. The final test rerun used the code at [527d29d](https://github.com/zeinalmajaly/SE-GP02/commit/527d29d) during documentation-only edits. Neither run identifies an approved submission.
+
+| Code examined | Passed | Failed / skipped / errors | Warnings | Seconds | Statement coverage |
+|---|---:|---|---:|---:|---:|
+| [d3ad9bd](https://github.com/zeinalmajaly/SE-GP02/commit/d3ad9bd) before dashboard corrections | 269 | 0 / 0 / 0 | 9 | 198.43 | 71% |
+| 527d29d with dashboard regressions | 272 | 0 / 0 / 0 | 8 | 239.42 | 74% (2,982 of 4,027) |
+
+Run from the repository root with a fresh private pytest temporary directory. Use the [training procedure](model_evaluation.md) and [SHAP procedure](explainability_design.md) to set UCI_REPRO_DIR and SHAP_REPRO_DIR. The latest command was `python -m pytest tests -q -rs --cov=src --cov-report=term-missing -p no:cacheprovider --basetemp <fresh-private-directory>`. Deprecation warnings remain in the HTTP test client, FastAPI startup, status constants and logistic regression configuration. The [dashboard verification](dashboard_verification.md) records the separate browser and non-coverage runs, usability limitations and historical CI gaps.
+
+### Artifact verification
+
+On 31 December 2026 the retained files and the independently trained audit-d3ad9bd copies were compared directly with SHA-256. The source CSV matched the release fingerprint.
+
+| File | SHA-256 |
+|---|---|
+| data/raw/data.csv | `a1b1a6531bbb93a5c7fdf0093b47172776652a4ffb12342fb79655c85b74801b` |
+| model.joblib, both copies | `8e1206e822c759e2fa62d9e6fbba9c038aa964d7a3a61d01e5459d1d7a2f462b` |
+| explainability/background.joblib, both copies | `0480a61fbd2ea62b9b7d0cc7f7cb630defe3d75fc5df639a5947465c4eb8d950` |
+
+`tests/test_train.py::test_reproduction_matches_release` verified the evaluation. `tests/test_background.py::test_release_companion_publication_and_all_predicted_classes` and `test_global_export_matches_release` checked the companion and global results. The global export is compared by content, allowing run-specific metadata. Application v1.0.0 retains student-outcome-v0.2.0.
+
+### Additional audit observations
+
+- NFR-03. The pinned local benchmark used three warm-ups and 50 measured requests with zero failures. Median 0.3457 s, p95 0.3608 s and maximum 0.3641 s. The earlier checked-in JSON is a separate run.
+- NFR-05. Restarting the local API preserved identical snapshots of three users, three predictions, three reviews, one follow-up, two history entries and 13 audit entries. No machine reboot or crash simulation.
+- NFR-08. After further workflow transitions all 16 sampled events had an actor and timestamp. The audit endpoint is read-only. This verifies application behavior, not resistance to direct database edits.
+- NFR-15. Import, pagination and account creation worked with 4,424 synthetic records and three accounts. This is functional growth evidence only.
+- Diagram checks. A fresh SQLite schema matched the ERD and class field lists. The [diagram index](../uml/README.md) covers all editable UML, C4 and mock-up sources. The design history, representative Advisor evaluation and independent clean-host checks remain open.
+
+## Contribution counts
+
+`git shortlog -sn 527d29d` and the [GitHub commits at that revision](https://github.com/zeinalmajaly/SE-GP02/commits/527d29d) covered 218 commits including merges. GitHub account associations were checked across all three result pages. Counts group author names using the existing team mapping.
+
+| Team member | Git author and GitHub login | Count |
+|---|---|---:|
+| Ahmed Sabri | Ahmed Sabri → AhmedSabri12 | 49 |
+| Zein Al-Majali | Zein Majali (38) and zeinalmajaly (5) → zeinalmajaly, zeinmajali (23) → zeinmajali | 66 |
+| Nicole Ansara | Nicole Ansara (15) and nicole2373 (1) → nicole2373 | 16 |
+| Randa Taji | Randaaaaa → Randaaaaa | 87 |
+
+The two Zein logins are distinct. The grouping follows the README and needs personal confirmation. The team must confirm the submission SHA and aliases, then repeat the count if the SHA changed. GitHub identity mapping alone does not certify human review or contribution quality.
+
 ## v1.0.0 Member 2 release verification
 
 The [report chapter](report.md) summarizes the release evidence for `student-outcome-v0.2.0`. The results below apply to application v1.0.0. Earlier increment counts describe their original test runs, not additional release tests.

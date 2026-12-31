@@ -67,9 +67,9 @@ The proposed system components and their communication are described in [docs/ar
 | [Sequence diagrams](docs/sequence_diagrams.md) | 17 separate editable draw.io files, including the v0.3.0 prediction and explanation workflow. |
 | [Explainability components](uml/explainability_component.drawio) | Editable v0.3.0 component diagram for SHAP, model/background versioning, API and persistence. |
 | [Class diagram](uml/class_diagram.drawio) | Main domain classes and their relationships. |
-| [Entity Relationship Diagram (ERD)](uml/erd.drawio) | Proposed database entities, keys, and relationships. |
+| [Entity Relationship Diagram (ERD)](uml/erd.drawio) | SQLite tables, keys, optional relationships and artifact metadata boundaries. |
 | [Follow-up state diagram](uml/rendered/follow_up_state_diagram.png) | Allowed status changes and when an Advisor can add notes. [Editable source](uml/follow_up_state_diagram.puml). |
-| [Activity diagram](uml/rendered/activity_diagram.png) | Workflows such as generating predictions and recording support actions. [Editable source](uml/activity_diagram.puml). |
+| [Activity diagram](uml/rendered/activity_diagram.png) | Advisor follow-up creation, notes, transitions and history. [Editable source](uml/activity_diagram.puml). |
 
 Other UML diagrams are maintained separately from the C4 draw.io diagrams.
 
@@ -140,17 +140,19 @@ and the subsequent regression testing workflow passed.
 - [Automated Testing Workflow](.github/workflows/explainability-tests.yml)
 - [Successful Test Execution](https://github.com/zeinalmajaly/SE-GP02/actions/runs/51818312248)
 
+See the [editable diagrams, PNG exports and five interface mock-ups](uml/README.md).
+
 ## 6. Contributions
 
 
 | Member | Main responsibility | Commits |
 |---|---|---:|
-| Zein Al-Majali | Repository setup, data, model evaluation and explanations | 65 |
-| Randa Taji | Use cases, UML, integration tests, GitHub Actions, traceability, defect reports and release checks | 86 |
+| Zein Al-Majali | Repository setup, data, model evaluation and explanations | 66 |
+| Randa Taji | Use cases, UML, integration tests, GitHub Actions, traceability, defect reports and release checks | 87 |
 | Ahmed Sabri | Architecture, API, database, integration fixes and final report | 49 |
 | Nicole Ansara | Increment planning, traceability, dashboard and frontend tests | 16 |
 
-Git author totals through [f4317f1](https://github.com/zeinalmajaly/SE-GP02/commit/f4317f1), including merges. Author aliases grouped for this count include Randaaaaa (Randa), Zein Majali, zeinmajali and zeinalmajaly (Zein), and Nicole Ansara and nicole2373 (Nicole).
+Totals include merges through [527d29d](https://github.com/zeinalmajaly/SE-GP02/commit/527d29d), the audited candidate (218 commits). [Account mapping and confirmation limits](docs/testing.md#contribution-counts). Recount if the submission revision changes.
 
 Commit count alone does not determine contribution quality. Members also review AI-generated output on a rotating basis; see [docs/ai_development_log.md](docs/ai_development_log.md).
 

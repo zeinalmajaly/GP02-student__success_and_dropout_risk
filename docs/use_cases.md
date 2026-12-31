@@ -3,7 +3,7 @@
 
 | Actor | What they can do |
 | --- | --- |
-| Advisor | Review student records and dashboard analytics, request and review outcome estimates, override or dismiss estimates, and manage follow-ups. |
+| Advisor | Review student records and dashboard analytics, request and review outcome estimates, accept, override or dismiss estimates, and manage follow-ups. |
 | Administrator | Review student records, dashboard analytics, prediction history, and follow-up history. View and export cohort reports, manage user accounts and roles, and review the audit log. |
 | Data/ML Engineer | Loads the dataset and creates synthetic identities (FR-04). Trains, evaluates, and publishes a versioned model (FR-11 and FR-12). |
 

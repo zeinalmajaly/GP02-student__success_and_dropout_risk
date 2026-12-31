@@ -1,5 +1,5 @@
 @startuml
-title AI Student Success and Dropout-Risk Support System\nDeployment Diagram - v0.5.0
+title AI Student Success and Dropout-Risk Support System\nDeployment Diagram - v1.0.0
 
 skinparam shadowing false
 skinparam roundcorner 10
@@ -36,6 +36,7 @@ node "Application Host\nLocal Deployment" as Host {
         database "SQLite Database\ndata/processed/app.db" as DB
         artifact "Trained ML Model\nmodel.joblib" as Model
         artifact "Model Metadata\nmetadata.json" as Metadata
+        artifact "Global SHAP summary\nglobal_feature_importance.json" as GlobalSummary
         artifact "SHAP Background\nbackground.joblib" as Background
     }
 }
@@ -63,6 +64,7 @@ Audit --> DB : Audit events
 
 ML --> Model : Load trained model
 ML --> Metadata : Validate model version
+API --> GlobalSummary : Read verified summary
 ML --> Background : Validate SHAP background
 
 Reporting --> API : Report data and CSV content

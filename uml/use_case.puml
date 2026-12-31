@@ -14,7 +14,7 @@ rectangle "AI Student Success and Dropout-Risk Support System" {
   usecase "View follow-up history" as FollowHistory
   usecase "View model information" as Model
   usecase "Request outcome estimate" as Predict
-  usecase "Override or dismiss estimate" as Override
+  usecase "Accept, override or dismiss estimate" as Override
   usecase "Create and update follow-up" as FollowUp
   usecase "Review cohort reports" as Reports
   usecase "Export report data as CSV" as Export
