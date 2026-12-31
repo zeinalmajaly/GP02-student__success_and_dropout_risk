@@ -144,12 +144,13 @@ and the subsequent regression testing workflow passed.
 
 
 | Member | Main responsibility | Commits |
-|---|---|---|
-| Zein Al-Majali | Create Repository, README, requirements, project description, prompts folder and data folder and reviewing others' work| `30` |
-| Randa Taji | Use case descriptions, use case diagram, sequence diagram, activity diagram, automated testing, API integration testing, GitHub Actions and testing documentation | `13` |
-| Ahmed Sabri | Architecture, C4 diagrams, class diagram, ERD, and v0.1.0 backend/database work | `19` |
-| Nicole Ansara | incremental develpoment plan and traceability matrix  | `6` |
+|---|---|---:|
+| Zein Al-Majali | Repository setup, data, model evaluation and explanations | 65 |
+| Randa Taji | Use cases, UML, integration tests, GitHub Actions, traceability, defect reports and release checks | 86 |
+| Ahmed Sabri | Architecture, API, database, integration fixes and final report | 49 |
+| Nicole Ansara | Increment planning, traceability, dashboard and frontend tests | 16 |
 
+Git author totals through [f4317f1](https://github.com/zeinalmajaly/SE-GP02/commit/f4317f1), including merges. Author aliases grouped for this count include Randaaaaa (Randa), Zein Majali, zeinmajali and zeinalmajaly (Zein), and Nicole Ansara and nicole2373 (Nicole).
 
 Commit count alone does not determine contribution quality. Members also review AI-generated output on a rotating basis; see [docs/ai_development_log.md](docs/ai_development_log.md).
 

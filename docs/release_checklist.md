@@ -26,10 +26,11 @@ In the second terminal run the dashboard. Open http://127.0.0.1:8501 and verify 
 
 - [x] Record the two [regression runs](v1.0.0_integration_results.md) and 24 separate checks.
 - [x] Confirm the Advisor flow through override and the original prediction in SQLite.
-- [ ] Candidate reproduction SHA/SHAP comparison completed; 3.13 exact artifact and artifact-plus-global comparison remain pending on the available 3.14 host.
-- [x] Run the clean setup on Windows and retain the output. The fresh demo imported 99 records, registered the model, and browser follow-up lifecycle, Administrator report, CSV prepare/download, audit filter, user creation and model-information review were exercised.
-- [x] Resolve the code [open findings](release_review.md): immediate review selector insertion, 122/200 grade display, latest-predicted-outcome filtering and retained API base behavior are implemented and tested. Team scope confirmation and genuine human reviews remain the remaining approval item.
+- [ ] Compare the exact model artifact and global SHAP export under Python 3.13. The dataset checksum and model scores were reproduced separately.
+- [x] Run the clean setup on Windows and retain the output. The team imported 99 records and registered the model. Browser checks covered follow-up creation and the transition to In progress, cohort reporting, CSV download, audit filters, the user management page and model information.
+- [x] Verify the [release fixes](release_review.md) for new prediction selection, the 122/200 grade display, latest prediction filtering and API address retention. Team scope confirmation and human review are still open.
 - [ ] After changes, rerun `python -m pytest tests -q -rs --cov=src --cov-report=term-missing` in the environment. Save results with the commit ID.
 - [ ] Get team review of the README, author aliases, final report, contribution counts and AI disclosures. Review `docs/se_report_group_02.pdf`, `docs/report.md`, and the styled Member 2 PDF `docs/member2_ml_v1.0.0.pdf`.
-- [x] Verify the final commit in GitHub Actions. Automated Tests run 55 completed successfully for commit `af646c0`.
-- [ ] Record genuine human team approval and release-owner agreement before tagging the exact final commit v1.0.0.
+- [x] Confirm [GitHub Actions](https://github.com/zeinalmajaly/SE-GP02/actions/runs/52786694753) passed at f4317f1.
+- [x] Locate the existing v1.0.0 tag at 441d334. It includes the integration results and release fixes.
+- [ ] Confirm team approval and agree which report to submit. The PDF on main at f4317f1 differs from the tagged copy. Verify that the first page contains the course README items. Record the approved revision with the release owner.
