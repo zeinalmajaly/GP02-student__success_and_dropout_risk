@@ -42,10 +42,10 @@ The [diagram index](../uml/README.md) links each diagram to its editable source 
 
 ## 6. Contributions
 
-[Contribution counts](testing.md) include merges through commit 527d29d (218 commits).
+[Contribution counts](testing.md) include merges through commit 91aae7b (221 commits).
 
 - Ahmed Sabri (49) designed the architecture, API and database and worked on the report.
-- Zein Al-Majali (66) set up the repository, prepared data and evaluated models and explanations.
+- Zein Al-Majali (69) set up the repository, prepared data and evaluated models and explanations.
 - Nicole Ansara (16) planned increments, tracked requirements and built and tested the dashboard.
 - Randa Taji (87) developed use cases, UML, integration tests, CI and release checks.
 

@@ -37,12 +37,12 @@ On 31 December 2026 the retained files and the independently trained audit-d3ad9
 
 ## Contribution counts
 
-`git shortlog -sn 527d29d` and the [GitHub commits at that revision](https://github.com/zeinalmajaly/SE-GP02/commits/527d29d) covered 218 commits including merges. GitHub account associations were checked across all three result pages. Counts group author names using the existing team mapping.
+`git shortlog -sn 91aae7b` covered 221 commits including merges. The GitHub account check covered the first 218 commits through `527d29d`. Counts group author names using the existing team mapping.
 
 | Team member | Git author and GitHub login | Count |
 |---|---|---:|
 | Ahmed Sabri | Ahmed Sabri → AhmedSabri12 | 49 |
-| Zein Al-Majali | Zein Majali (38) and zeinalmajaly (5) → zeinalmajaly, zeinmajali (23) → zeinmajali | 66 |
+| Zein Al-Majali | Zein Majali (41) and zeinalmajaly (5) → zeinalmajaly, zeinmajali (23) → zeinmajali | 69 |
 | Nicole Ansara | Nicole Ansara (15) and nicole2373 (1) → nicole2373 | 16 |
 | Randa Taji | Randaaaaa → Randaaaaa | 87 |
 
