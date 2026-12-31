@@ -101,6 +101,23 @@ instructions/ Course project instructions
 
 The project is planned in five increments: student-data dashboard, prediction service, and explanations/follow-up/reporting. See [docs/incremental_development_plan.md](docs/incremental_development_plan.md) for details.
 
+
+### Tagged versions
+
+| Tag | Type | Capability introduced |
+|---|---|---|
+| [v0.1.0-design](../../tree/v0.1.0-design) | Design | System context, containers, roles, data model and use cases |
+| [v0.1.0](../../tree/v0.1.0) | Working | Dataset loading, synthetic identities, sign-in and roles, student list, search, profiles and dashboard charts |
+| [v0.2.0-design](../../tree/v0.2.0-design) | Design | Machine learning pipeline and prediction service design |
+| [v0.2.0-model](../../tree/v0.2.0-model) | Working | Model training, evaluation, publishing and versioned metadata |
+| [v0.2.0](../../tree/v0.2.0) | Working | Prediction API, probabilities, model version, disclaimer and prediction history |
+| [v0.3.0-design](../../tree/v0.3.0-design) | Design | Explanation module design and method choice |
+| [v0.3.0](../../tree/v0.3.0) | Working | Contributing factors for each student and global feature importance |
+| [v0.4.0-design](../../tree/v0.4.0-design) | Design | Follow-up workflow and estimate review design |
+| [v0.4.0](../../tree/v0.4.0) | Working | Follow-up actions, status workflow, override or dismiss with a reason, and audit of changes |
+| [v0.5.0-design](../../tree/v0.5.0-design) | Design | Reporting and administration design (tag added on 31 December 2026) |
+| [v0.5.0](../../tree/v0.5.0) | Working | Cohort reports, CSV export, user accounts, audit log view and model limitations page |
+| [v1.0.0](../../tree/v1.0.0) | Final | Integrated and documented release |
 ### v0.1.0 backend preview
 
 The v0.1.0 backend setup, database schema, account creation, and API instructions are in [src/README.md](src/README.md). The backend provides authenticated sign-in/sign-out, student list/search/filter/profile, and outcome-summary endpoints. Dataset loading and the dashboard are also part of this increment.
