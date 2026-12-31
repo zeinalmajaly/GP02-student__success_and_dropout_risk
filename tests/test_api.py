@@ -898,3 +898,34 @@ def test_latest_explanation_matches_most_recent_prediction(
     assert data["prediction_probability"] == pytest.approx(0.7)
     assert data["explanation_factors"] == latest_factors
     assert data["explanation_factors"] != older_factors
+
+
+def test_enrollment_filters_and_course_choices(api_client: TestClient) -> None:
+    headers = login_headers(api_client, "advisor@example.test", "advisor-pass")
+    connection = get_connection()
+    try:
+        connection.execute(
+            "UPDATE students SET features_json = ? WHERE student_id = 'STU001'",
+            (json.dumps({"Daytime/evening attendance": 0, "Scholarship holder": 1}),),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    assert api_client.get("/courses").status_code == 401
+    assert api_client.get("/courses", headers=headers).json() == ["171", "925"]
+    params = {"attendance": "Evening", "scholarship": "Yes", "course": "171"}
+    page = api_client.get("/students", headers=headers, params=params).json()
+    assert [item["student_id"] for item in page["items"]] == ["STU001"]
+    for key, value in (("attendance", "Daytime"), ("scholarship", "No")):
+        assert api_client.get("/students", headers=headers, params={**params, key: value}).json()["total"] == 0
+        assert api_client.get("/students", headers=headers, params={key: "invalid"}).status_code == 422
+
+
+def test_dashboard_risk_counts_exclude_report_rows(api_client: TestClient) -> None:
+    headers = login_headers(api_client, "advisor@example.test", "advisor-pass")
+    save_test_prediction([])
+    result = api_client.get("/dashboard/outcomes?include_risk=true", headers=headers).json()
+    assert result["risk_level_counts"] == {"High": 1, "Medium": 0, "Low": 0}
+    assert result["assessment_counts"] == {"Assessed": 1, "Not assessed": 3, "Invalid": 0}
+    assert "items" not in result
+    assert api_client.get("/reports/cohort", headers=headers).status_code == 403

@@ -96,7 +96,7 @@ This project aims to develop an AI-powered Student Success and Dropout-Risk Supp
 
 | ID | Category | Requirement | 
 |---|---|---|
-| NFR-01 | Usability | The dashboard shall use consistent labels and navigation for records, predictions, explanations, follow-ups, reports, and model limitations, so an Advisor can reach any of them within three clicks of the home page. | 
+| NFR-01 | Usability | The dashboard shall use consistent labels and navigation. From the home page, each role shall reach its authorized records, predictions, explanations, follow-ups, reports and model limitations within three clicks. Only Administrators may access cohort reports and exports, as defined in section 4. |
 | NFR-02 | Performance | Under the documented demonstration setup, student search, record view, and dashboard pages shall load within 3 seconds. | 
 | NFR-03 | Prediction response time | Under the documented demonstration setup, a valid prediction request shall complete within 5 seconds, excluding initial startup and model loading. |
 | NFR-04 | Reliability | If a prediction cannot be generated because of invalid input or an unavailable model, the system shall show an understandable error and shall not present a fabricated or stale estimate as a new result. The system shall not crash on invalid input. | 

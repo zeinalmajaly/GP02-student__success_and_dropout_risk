@@ -512,6 +512,7 @@ def prediction_result(prediction: Mapping[str, Any], chart_instance: str = "main
     outcomes = ("Dropout", "Enrolled", "Graduate")
 
     with st.container(border=True):
+        decision_support_notice()
         st.caption("ORIGINAL MODEL PREDICTION")
         st.subheader(outcome)
         probability_cols = st.columns(3)
@@ -675,9 +676,9 @@ def prediction_explanation(prediction: Mapping[str, Any]) -> None:
     st.markdown("### Why This Prediction?")
     st.markdown("#### Model Explanation")
     st.caption(
-        "SHAP's tree-path explanation compares this student's details with the model's expected "
-        "value. Each contribution shows how one feature shifts the model's predicted outcome "
-        "probability from that baseline."
+        "Read these factors as changes to the model estimate. For example, +5 percentage points "
+        "would raise a 40% estimate to 45% if all other contributions stayed the same. "
+        "The SHAP tree-path explanation starts from the model's average estimate for this outcome."
     )
     st.caption("Neither explanation proves that a feature causes a student to drop out or graduate.")
 

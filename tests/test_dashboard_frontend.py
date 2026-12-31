@@ -23,7 +23,7 @@ def test_model_information_pins_the_selected_version(monkeypatch):
 
     calls = []
 
-    def request(self, method, path):
+    def request(self, method, path, **kwargs):
         calls.append(path)
         if path == "/models/active":
             return {"model_version_id": "current"}
@@ -107,6 +107,7 @@ def test_successful_prediction_is_added_to_review_selector_immediately(monkeypat
     from streamlit.testing.v1 import AppTest
 
     prediction_id = "new-prediction-id"
+    previous = []
 
     def request(self, method, path, **kwargs):
         if path == "/students":
@@ -117,7 +118,7 @@ def test_successful_prediction_is_added_to_review_selector_immediately(monkeypat
                 "total": 1,
             }
         if path == "/students/STU001/predictions" and method == "GET":
-            return []
+            return previous
         if path == "/students/STU001/predictions" and method == "POST":
             return {
                 "prediction_id": prediction_id,
@@ -152,6 +153,16 @@ def test_successful_prediction_is_added_to_review_selector_immediately(monkeypat
     assert not view.exception
     selector = view.selectbox(key="prediction_review_selector")
     assert selector.value == prediction_id
+    assert any(metric.value == "122 / 200" for metric in view.metric)
+    assert sum("not an automatic decision" in item.value for item in view.info) >= 3
+
+    previous.append(view.session_state["latest_prediction"])
+    prediction_id = "second-prediction-id"
+    view.button(key="request_student_prediction").click().run()
+    assert not view.exception
+    selector = view.selectbox(key="prediction_review_selector")
+    assert selector.value == prediction_id
+    assert len(set(selector.options)) == 2
 
 
 def test_prediction_page_handles_empty_student_search_results(monkeypatch):
@@ -816,3 +827,57 @@ def test_model_performance_summary_handles_unavailable_data(monkeypatch):
     monkeypatch.setattr(components.st, "info", messages.append)
     components.model_performance_summary({"held_out_test": {"metrics": None}})
     assert messages == ["Saved model performance is unavailable."]
+
+
+def test_custom_address_survives_navigation_and_logout(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    address = "http://127.0.0.1:19402"
+    calls = []
+
+    def request(self, method, path, **kwargs):
+        calls.append((self.base_url, path))
+        if path == "/auth/login":
+            return {"access_token": "test", "user": {"role": "Advisor", "id": 1}}
+        if path == "/dashboard/outcomes":
+            assert kwargs["params"]["include_risk"] is True
+            return {
+                "total": 4, "counts": {"Dropout": 4},
+                "risk_level_counts": {"High": 1, "Medium": 0, "Low": 0},
+                "assessment_counts": {"Assessed": 1, "Not assessed": 3, "Invalid": 0},
+            }
+        if path == "/models/active":
+            raise api_client.APIError("No model registered", status_code=404)
+        if path == "/courses":
+            return ["171"]
+        if path == "/students":
+            if any(route == "/students" for _, route in calls[:-1]):
+                assert kwargs["params"]["attendance"] == "Evening"
+                assert kwargs["params"]["scholarship"] == "No"
+            return {"items": [], "total": 0, "total_pages": 0, "page": 1}
+        if path == "/auth/logout":
+            return None
+        raise AssertionError(path)
+
+    monkeypatch.setattr(api_client.APIClient, "_request", request)
+    view = AppTest.from_file(str(Path(components.__file__).with_name("app.py")), default_timeout=15)
+    view.run()
+    view.text_input(key="login_api_address").input(address).run()
+    fields = {field.label: field for field in view.text_input}
+    fields["Email address"].input("demo@example.test")
+    fields["Password"].input("test-only")
+    next(button for button in view.button if button.label == "Login").click().run()
+    assert not view.exception
+    assert any(m.label == "High risk" and m.value == "1" for m in view.metric)
+    assert all(button.label != "Cohort Reports" for button in view.button)
+    view.button(key="nav_students").click().run()
+    view.selectbox(key="student_attendance_input").select("Evening")
+    view.selectbox(key="student_scholarship_input").select("No")
+    next(button for button in view.button if button.label == "Apply filters").click().run()
+    assert not view.exception
+    assert view.session_state["applied_student_filters"]["attendance"] == "Evening"
+    assert view.session_state["applied_student_filters"]["scholarship"] == "No"
+    view.button(key="nav_sign_out").click().run()
+    assert view.text_input(key="login_api_address").value == address
+    assert calls[-1] == (address, "/auth/logout")
+    assert {url for url, _ in calls} == {address}

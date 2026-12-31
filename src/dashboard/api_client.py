@@ -75,6 +75,7 @@ class APIClient:
         self, *, page: int = 1, page_size: int = 20, search: str | None = None,
         course: str | None = None, outcome: str | None = None,
         predicted_outcome: str | None = None,
+        attendance: str | None = None, scholarship: str | None = None,
     ) -> dict[str, Any]:
         self._require_token()
         params: dict[str, Any] = {"page": page, "page_size": page_size}
@@ -84,13 +85,21 @@ class APIClient:
             params["course"] = course
         if outcome:
             params["outcome"] = outcome
+        if attendance is not None:
+            params["attendance"] = attendance
+        if scholarship is not None:
+            params["scholarship"] = scholarship
         if predicted_outcome:
             params["predicted_outcome"] = predicted_outcome
         return self._request("GET", "/students", params=params)
 
+    def course_choices(self) -> list[str]:
+        self._require_token()
+        return self._request("GET", "/courses")
+
     def outcome_summary(self) -> dict[str, Any]:
         self._require_token()
-        return self._request("GET", "/dashboard/outcomes")
+        return self._request("GET", "/dashboard/outcomes", params={"include_risk": True})
 
     def cohort_report(
         self, *, course: str | None = None, risk_level: str | None = None

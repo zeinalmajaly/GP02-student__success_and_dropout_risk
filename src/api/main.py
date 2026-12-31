@@ -97,6 +97,8 @@ class StudentProfile(StudentListItem):
 
 
 class OutcomeSummary(BaseModel):
+    risk_level_counts: dict[str, int] | None = None
+    assessment_counts: dict[str, int] | None = None
     counts: dict[str, int]
     total: int
 
@@ -381,6 +383,8 @@ def list_students(
     course: str | None = None,
     outcome: str | None = None,
     predicted_outcome: str | None = None,
+    attendance: Literal["Daytime", "Evening"] | None = None,
+    scholarship: Literal["Yes", "No"] | None = None,
 ) -> StudentPage:
     """Return a paginated, searchable student list for signed-in staff."""
     if page < 1 or page_size < 1 or page_size > 100:
@@ -402,6 +406,12 @@ def list_students(
     if outcome:
         clauses.append("outcome = ?")
         values.append(outcome)
+    if attendance is not None:
+        clauses.append("""json_extract(features_json, '$."Daytime/evening attendance"') = ?""")
+        values.append(int(attendance == "Daytime"))
+    if scholarship is not None:
+        clauses.append("""json_extract(features_json, '$."Scholarship holder"') = ?""")
+        values.append(int(scholarship == "Yes"))
     if predicted_outcome:
         clauses.append(
             """EXISTS (
@@ -439,6 +449,15 @@ def list_students(
     )
 
 
+@app.get("/courses")
+def course_choices(
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+) -> list[str]:
+    rows = connection.execute("SELECT DISTINCT course FROM students WHERE trim(course) <> '' ORDER BY course")
+    return [row["course"] for row in rows]
+
+
 @app.get("/students/{student_id}", response_model=StudentProfile)
 def get_student(
     student_id: str,
@@ -465,18 +484,24 @@ def get_student(
     )
 
 
-@app.get("/dashboard/outcomes", response_model=OutcomeSummary)
+@app.get("/dashboard/outcomes", response_model=OutcomeSummary, response_model_exclude_none=True)
 def outcome_summary(
     user: Annotated[dict[str, Any], Depends(require_roles("Advisor", "Administrator"))],
     connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+    include_risk: bool = False,
 ) -> OutcomeSummary:
-    """Return the loaded cohort's actual outcome counts for the v0.1 chart."""
+    """Share aggregate statistics only. Report rows remain administrator-only."""
     counts = {name: 0 for name in ("Dropout", "Enrolled", "Graduate")}
     for row in connection.execute(
         "SELECT outcome, COUNT(*) AS count FROM students WHERE outcome IS NOT NULL GROUP BY outcome"
     ):
         counts[row["outcome"]] = row["count"]
-    return OutcomeSummary(counts=counts, total=sum(counts.values()))
+    result = OutcomeSummary(counts=counts, total=sum(counts.values()))
+    if include_risk:
+        summary = summarize_cohort(connection)
+        result.risk_level_counts = summary.risk_level_counts
+        result.assessment_counts = summary.assessment_counts
+    return result
 
 
 @app.get("/students/{student_id}/predictions", response_model=list[PredictionHistoryItem])

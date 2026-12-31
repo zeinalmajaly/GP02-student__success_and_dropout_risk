@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 import json
+import os
 
 import pandas as pd
 import streamlit as st
@@ -29,7 +30,7 @@ st.set_page_config(page_title="AI Student Success Support System", page_icon="�
 apply_theme()
 
 if "api_base_url" not in st.session_state:
-    st.session_state.api_base_url = DEFAULT_API_BASE_URL
+    st.session_state.api_base_url = os.getenv("STUDENT_SUCCESS_API_URL") or DEFAULT_API_BASE_URL
 if "access_token" not in st.session_state:
     st.session_state.access_token = None
 if "user" not in st.session_state:
@@ -181,22 +182,9 @@ def navigate_to_student_prediction(student_id: str) -> None:
 
 
 def available_courses(client: APIClient) -> list[str]:
-    """Load the course choices through the existing paginated student endpoint."""
+    """Load only distinct course codes instead of downloading every student."""
     if "available_courses" not in st.session_state:
-        first_page = client.list_students(page=1, page_size=100)
-        courses = {
-            item["course"]
-            for item in first_page.get("items", [])
-            if item.get("course") is not None and str(item["course"]).strip()
-        }
-        for page_number in range(2, int(first_page.get("total_pages", 0)) + 1):
-            result = client.list_students(page=page_number, page_size=100)
-            courses.update(
-                item["course"]
-                for item in result.get("items", [])
-                if item.get("course") is not None and str(item["course"]).strip()
-            )
-        st.session_state.available_courses = sorted(courses, key=lambda value: str(value))
+        st.session_state.available_courses = client.course_choices()
     return st.session_state.available_courses
 
 
@@ -241,17 +229,24 @@ def render_prediction_review(client: APIClient, history: list[dict[str, object]]
         st.info("Generate a prediction before recording an Advisor review.")
         return
 
+    # A stable display order distinguishes estimates generated within the same minute.
+    labels = {
+        item["prediction_id"]: f"#{len(valid_history) - i} · {prediction_review_option_label(item)}"
+        for i, item in enumerate(valid_history)
+    }
+    if st.session_state.get("prediction_review_selector") not in labels:
+        st.session_state.pop("prediction_review_selector", None)
     selected_id = st.selectbox(
         "Prediction to review",
-        [item["prediction_id"] for item in valid_history],
-        format_func=lambda value: prediction_review_option_label(
-            next(item for item in valid_history if item.get("prediction_id") == value)
-        ),
+        list(labels),
+        format_func=labels.__getitem__,
         key="prediction_review_selector",
     )
     selected = next(item for item in valid_history if item["prediction_id"] == selected_id)
 
-    # Always render the stored model response as its own, read-only section.
+    latest = st.session_state.get("latest_prediction")
+    if latest and latest.get("student_id") == selected.get("student_id") and latest.get("prediction_id") != selected_id:
+        st.warning("You selected a different estimate from the result above. Review actions apply only to this selection.")
     prediction_result(selected, chart_instance="review")
     prediction_review_summary(selected)
 
@@ -579,6 +574,13 @@ def change_audit_page(delta: int) -> None:
     st.session_state.audit_current_page = max(1, st.session_state.audit_current_page + delta)
 
 
+def qualification_grade(value: object) -> str:
+    """The UCI previous qualification scale differs from semester grades."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and pd.notna(value):
+        return f"{value:g} / 200"
+    return "Not available"
+
+
 def display_feature_section(title: str, fields: list[tuple[str, str]], features: dict) -> None:
     """Render requested profile fields in a card, using exact dataset keys."""
     with st.container(border=True):
@@ -591,6 +593,8 @@ def display_feature_section(title: str, fields: list[tuple[str, str]], features:
                 missing = pd.isna(value)
             if missing:
                 shown_value = "Not available"
+            elif feature_key == "Previous qualification (grade)":
+                shown_value = qualification_grade(value)
             elif isinstance(value, float) and value.is_integer():
                 shown_value = f"{value:.0f}"
             else:
@@ -601,7 +605,9 @@ if not st.session_state.user or not st.session_state.access_token:
     with st.sidebar:
         st.markdown("## 🎓 Student Success")
         st.caption("Authorized Advisor and Administrator access")
-        st.text_input("API base URL", key="api_base_url", help="Defaults to http://127.0.0.1:8000")
+        # Streamlit removes widget keys when their page disappears.
+        address = st.text_input("API base URL", value=st.session_state.api_base_url, key="login_api_address")
+        st.session_state.api_base_url = address.strip() or DEFAULT_API_BASE_URL
     _, card, _ = st.columns([1, 1.05, 1])
     with card:
         st.markdown('<div class="login-brand">AI Student Success Support System</div>', unsafe_allow_html=True)
@@ -717,6 +723,22 @@ if page == "Dashboard":
         counts = summary.get("counts", {})
         total = int(summary.get("total", 0))
         kpi_cards(total, counts)
+
+        st.subheader("Latest prediction risk")
+        risks = summary.get("risk_level_counts")
+        assessments = summary.get("assessment_counts")
+        if isinstance(risks, dict) and isinstance(assessments, dict):
+            st.caption("Each student is counted once using the latest original estimate, before Advisor review.")
+            for column, level in zip(st.columns(4), ("High", "Medium", "Low", "Not assessed")):
+                if level == "Not assessed":
+                    column.metric(level, assessments[level])
+                else:
+                    column.metric(f"{level} risk", risks[level])
+            if assessments.get("Invalid"):
+                st.warning(f"{assessments['Invalid']} invalid estimates were excluded from risk groups.")
+            risk_level_chart(risks)
+        else:
+            st.info("Risk totals are unavailable from this API.")
 
         st.markdown("### Global Feature Importance")
         st.caption(
@@ -1303,24 +1325,7 @@ elif page == "Student List":
         "STUDENT RECORDS",
     )
     try:
-        if "available_courses" not in st.session_state:
-            with st.spinner("Loading available courses from student records…"):
-                first_course_page = client.list_students(page=1, page_size=100)
-                available_courses = {
-                    item["course"]
-                    for item in first_course_page.get("items", [])
-                    if item.get("course") is not None and str(item.get("course")).strip()
-                }
-                for course_page in range(2, int(first_course_page.get("total_pages", 0)) + 1):
-                    course_result = client.list_students(page=course_page, page_size=100)
-                    available_courses.update(
-                        item["course"]
-                        for item in course_result.get("items", [])
-                        if item.get("course") is not None and str(item.get("course")).strip()
-                    )
-                st.session_state.available_courses = sorted(available_courses, key=lambda value: str(value))
-
-        course_choices = st.session_state.available_courses
+        course_choices = available_courses(client)
         saved_filters = st.session_state.applied_student_filters
         with st.form("student_filters"):
             search_value = st.text_input(
@@ -1354,10 +1359,25 @@ elif page == "Student List":
                     index=predicted_index,
                     key="student_predicted_outcome_input",
                 )
+            attendance_col, scholarship_col = st.columns(2)
+            attendance_options = ["All", "Daytime", "Evening"]
+            scholarship_options = ["All", "Yes", "No"]
+            attendance_value = attendance_col.selectbox(
+                "Attendance schedule", attendance_options,
+                index=attendance_options.index(saved_filters.get("attendance") or "All"),
+                key="student_attendance_input",
+            )
+            scholarship_value = scholarship_col.selectbox(
+                "Scholarship holder", scholarship_options,
+                index=scholarship_options.index(saved_filters.get("scholarship") or "All"),
+                key="student_scholarship_input",
+            )
             filters_submitted = st.form_submit_button("Apply filters", type="primary")
         if filters_submitted:
             st.session_state.applied_student_filters = {
                 "search": search_value.strip(),
+                "attendance": None if attendance_value == "All" else attendance_value,
+                "scholarship": None if scholarship_value == "All" else scholarship_value,
                 "course": None if course_value == "All courses" else course_value,
                 "outcome": None if outcome_value == "All" else outcome_value,
                 "predicted_outcome": None if predicted_value == "All" else predicted_value,
@@ -1374,6 +1394,8 @@ elif page == "Student List":
                 course=filters["course"],
                 outcome=filters["outcome"],
                 predicted_outcome=filters.get("predicted_outcome"),
+                attendance=filters.get("attendance"),
+                scholarship=filters.get("scholarship"),
             )
         actual_page = int(result.get("page", 1))
         total_pages = int(result.get("total_pages", 0))
@@ -1618,7 +1640,7 @@ elif page == "Student Prediction":
                         student_cols = st.columns(2)
                         student_cols[0].metric("Age at enrollment", f"{age:g}" if isinstance(age, (int, float)) else "Not available")
                         student_cols[1].metric("Course", selected_student.get("course") or "Not available")
-                        student_cols[0].metric("Previous qualification grade", f"{previous_grade:g} / 20" if isinstance(previous_grade, (int, float)) else "Not available")
+                        student_cols[0].metric("Previous qualification grade", qualification_grade(previous_grade))
                         student_cols[1].metric("Attendance schedule", attendance)
                         student_cols[0].caption(
                             f"First semester grade: {first_semester_grade:g}" if isinstance(first_semester_grade, (int, float)) else "First semester grade: Not available"
@@ -1637,6 +1659,7 @@ elif page == "Student Prediction":
                                     latest_prediction = client.request_student_prediction(selected_student_id)
                                 if isinstance(latest_prediction, dict):
                                     st.session_state.latest_prediction = latest_prediction
+                                    st.session_state.prediction_review_selector = latest_prediction["prediction_id"]
                                     remember_prediction_history([latest_prediction], st.session_state.user.get("id"))
                                     saved_history = [
                                         latest_prediction,
@@ -1667,8 +1690,6 @@ elif page == "Student Prediction":
                         prediction_result(latest_prediction)
                         prediction_review_summary(latest_prediction)
                         prediction_explanation(latest_prediction)
-                        if latest_prediction.get("decision_support_notice"):
-                            st.caption(latest_prediction["decision_support_notice"])
                     else:
                         st.info("Press Generate Prediction to request and display a prediction for this student.")
 
@@ -1705,6 +1726,7 @@ elif page == "Student Prediction":
             ]
         cached_history.sort(key=lambda item: item.get("_session_order", 0))
         if cached_history:
+            decision_support_notice()
             history_rows = []
             for row_number, prediction in enumerate(cached_history, start=1):
                 student_id = prediction.get("student_id")
