@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import csv
 import hashlib
@@ -55,7 +56,15 @@ from src.ml.preprocessing import FEATURE_COLUMNS, OUTCOME_ORDER
 
 SESSION_HOURS = 8
 bearer_scheme = HTTPBearer(auto_error=False)
-app = FastAPI(title="AI Student Success Support API", version="1.0.0")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_database()
+    yield
+
+
+app = FastAPI(lifespan=lifespan, title="AI Student Success Support API", version="1.0.0")
 
 
 class LoginRequest(BaseModel):
@@ -326,11 +335,6 @@ def require_roles(*allowed_roles: str) -> Callable[..., dict[str, Any]]:
     return role_dependency
 
 
-@app.on_event("startup")
-def startup() -> None:
-    initialize_database()
-
-
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -343,7 +347,7 @@ def login(
 ) -> LoginResponse:
     email = payload.email.strip().casefold()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Enter a valid email address.")
+        raise HTTPException(status_code=422, detail="Enter a valid email address.")
 
     user = connection.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
     if user is None or not user["is_active"] or not verify_password(payload.password, user["password_hash"]):
@@ -928,6 +932,26 @@ def accept_prediction(
         raise HTTPException(status_code=422, detail=str(error)) from None
     connection.commit()
     return PredictionDecision(**result)
+
+
+@app.get("/admin/users", response_model=list[ManagedUserView])
+def list_accounts(
+    user: Annotated[dict[str, Any], Depends(require_roles("Administrator"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+):
+    return [dict(row) for row in connection.execute(
+        "SELECT id, full_name, email, role, is_active FROM users ORDER BY full_name, id"
+    )]
+
+
+@app.get("/assignees")
+def list_assignees(
+    user: Annotated[dict[str, Any], Depends(require_roles("Advisor"))],
+    connection: Annotated[sqlite3.Connection, Depends(database_connection)],
+):
+    return [dict(row) for row in connection.execute(
+        "SELECT id, full_name FROM users WHERE is_active = 1 ORDER BY full_name, id"
+    )]
 
 
 @app.post("/admin/users", response_model=ManagedUserView, status_code=201)

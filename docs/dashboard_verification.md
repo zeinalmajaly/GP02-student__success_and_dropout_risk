@@ -1,5 +1,31 @@
 # Dashboard verification, 31 December 2026
 
+## Usability and accessibility follow-up
+
+The working tree based on `ea0aff2` was exercised with a copy of the local demonstration database. See the [user guide](user_guide.md), [per-screen observations](browser_checks.csv), [repeatable browser test](../tests/browser_dashboard.py) and [form regressions](../tests/test_dashboard_usability.py). Earlier checks below remain historical evidence.
+
+### Browser coverage
+
+The initial matrix contains 120 observations. Each browser used light and dark themes at 1366 and 360 CSS pixels wide. Chrome 159.0.8154.113, Edge 159.0.4402.78 and Firefox 162.0.1 exercised Administrator login, dashboard, student list, profile, cohort reports, audit log, user management and model information. Firefox additionally exercised Advisor login, dashboard, list, profile, generated prediction and expanded forms. Twelve targeted Firefox observations cover profile, prediction and forms after corrections. Resize checks started on desktop. They do not establish a complete mobile-only journey.
+
+- **Page checks.** axe ran WCAG 2.0 and 2.1 A and AA rules. No JavaScript page exceptions or browser console errors or warnings were logged in the 120 observations. The server separately logged a Windows connection reset during browser testing. No main content area exceeded its viewport width. The script compared visible SVG text bounds to chart bounds and checked button text and metric widths. These checks cannot detect every possible overlap.
+- **Corrections.** A preliminary narrow-screen pass found a clipped importance value, feature and axis title. Feature ticks now wrap and use additional vertical space. Firefox then detected a truncated long course name on desktop and a dark-theme contrast violation in the saved prediction message. The course uses wrapping text and the confirmation now has explicit colors and a status role. All 12 targeted retests had zero axe violations, incomplete rules, clipped metrics and chart label overflows.
+- **Contrast and collisions.** Edge checked 99 dashboard and 21 report SVG text elements per theme and size against the page background or pie segment, including ticks and legends. Minimum measured contrast was 8.85 to 1 rounded. Firefox measured 28 prediction text elements per view, with minimum contrast of 13.72 to 1 in light and 15.20 to 1 in dark. No measured text boxes overlapped by more than two pixels on both axes. Counts vary with the data. The check does not assess hovered chart tooltips.
+- **Manual checks.** axe marked some chart labels, grid headers and one mobile selection control inconclusive. The chart checks above supplement axe. The selection issue did not recur on retest. Edge reported zero-size accessibility headers for the canvas grid. Verify the visible canvas text and screen-reader experience separately. A clean automated result does not certify WCAG conformance.
+- **Interaction checks.** Edge used Tab and Enter through sign-in, student navigation, paging, empty search and report preparation. It checked the login focus outline, Next hover change, disabled Previous and selected navigation style. The CSV download was activated directly by the browser driver. AppTest also exercised account creation and deactivation, role restrictions, duplicate assignee names, follow-up submission and update, audit paging, filter errors, empty reports and export invalidation. The existing frontend suite covers review actions and failed predictions. These are sampled workflows, with API doubles for form tests.
+
+### Repeat the Edge check
+
+Start the API and dashboard against an isolated demo database with multiple student pages and at least one report row. Set the dashboard's STUDENT_SUCCESS_API_URL to that API. Use an environment with Playwright for Python and installed Edge. Set QA_DASHBOARD_URL, QA_ADMIN_EMAIL and QA_ADMIN_PASSWORD privately for the process. Run `python tests/browser_dashboard.py`. The script signs in, changes filters, and downloads a temporary CSV. Keep test secrets out of version control. The browser test is separate from pytest.
+
+### Representative review still required
+
+Recruit an Advisor and an Administrator who perform comparable work. Give them synthetic records, no answer key and a keyboard. Have each sign in, locate a specified student and describe what is shown. Ask the Advisor to interpret an explanation, distinguish saved and new predictions, review one and assign a follow-up. Ask the Administrator to find a duplicate-name account by ID, filter a cohort, download the CSV and locate an audit event. Ask both to recover from an empty search and report any obscured focus, small text or unclear feedback.
+
+Record date, role, browser, viewport, theme, assistive technology, task completion without help, errors, exact feedback, severity, correction and retest outcome. Remove identifying details. Include the explanation questions under NFR-09 below. No human review or approval has been recorded for this pass.
+
+## Earlier dashboard verification
+
 Working tree based on `d3ad9bd`. These changes have no release tag. The [review register](release_review.md) describes the earlier defects. Browser checks used an isolated copy of the audit database with 4,424 synthetic student identities, the retained student-outcome-v0.2.0 model, a local Uvicorn API on port 19402 and Streamlit on 19501. No production records or model artifacts were changed.
 
 ## Regression suite

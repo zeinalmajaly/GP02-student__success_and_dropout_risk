@@ -2,14 +2,18 @@
 
 ## Release audit evidence
 
-The two runs below had different scopes. Both used Windows 11, CPython 3.13.0, the pinned environment, isolated SQLite databases and the optional training and SHAP reproduction directories. The final test rerun used the code at [527d29d](https://github.com/zeinalmajaly/SE-GP02/commit/527d29d) during documentation-only edits. Neither run identifies an approved submission.
+These Windows 11 runs used CPython 3.13.0, isolated SQLite databases and both optional reproduction directories. The first two used the earlier pinned dependencies. The usability pass used the release environment with HTTPX2 and its dependencies loaded from a temporary installation. It used AnyIO 4.17.0 in that overlay. The Windows constraints still specify AnyIO 4.16.0. The test environment passed `pip check`. These are development results, with no submission approval implied.
 
 | Code examined | Passed | Failed / skipped / errors | Warnings | Seconds | Statement coverage |
 |---|---:|---|---:|---:|---:|
 | [d3ad9bd](https://github.com/zeinalmajaly/SE-GP02/commit/d3ad9bd) before dashboard corrections | 269 | 0 / 0 / 0 | 9 | 198.43 | 71% |
 | 527d29d with dashboard regressions | 272 | 0 / 0 / 0 | 8 | 239.42 | 74% (2,982 of 4,027) |
+| Usability changes based on ea0aff2 | 285 | 0 / 0 / 0 | 0 | 247.38 | 79% (3,214 of 4,080) |
 
-Run from the repository root with a fresh private pytest temporary directory. Use the [training procedure](model_evaluation.md) and [SHAP procedure](explainability_design.md) to set UCI_REPRO_DIR and SHAP_REPRO_DIR. The latest command was `python -m pytest tests -q -rs --cov=src --cov-report=term-missing -p no:cacheprovider --basetemp <fresh-private-directory>`. Deprecation warnings remain in the HTTP test client, FastAPI startup, status constants and logistic regression configuration. The [dashboard verification](dashboard_verification.md) records the separate browser and non-coverage runs, usability limitations and historical CI gaps.
+Dashboard statement coverage across all five modules reached 87.2% (1,258 of 1,442), up from 921 of 1,398 (65.9%) at 527d29d. This comparison includes the extracted [workflow](../src/dashboard/workflows.py) and [label](../src/dashboard/labels.py) modules. The [new tests](../tests/test_dashboard_usability.py) cover controls, validation and feedback. [Directory authorization](../tests/test_administration.py) checks both roles and response fields.
+
+
+Run from the repository root with a fresh private pytest temporary directory. Use the [training procedure](model_evaluation.md) and [SHAP procedure](explainability_design.md) to set UCI_REPRO_DIR and SHAP_REPRO_DIR. The latest command was `python -m pytest tests/test_dashboard_usability.py tests --tb=short -x -q -rs --cov=src --cov-report=term -p no:cacheprovider --basetemp <fresh-private-directory>`. The latest run used HTTPX2 for TestClient, FastAPI lifespan initialization, numeric 422 status and reciprocal alpha for the logistic regression candidate. The dashboard uses Streamlit stretch widths. No warning filters were added. The [dashboard verification](dashboard_verification.md) records the separate browser and non-coverage runs, usability limitations and historical CI gaps.
 
 ### Artifact verification
 

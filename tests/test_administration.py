@@ -612,3 +612,21 @@ def test_filtered_csv_matches_cohort_report(
     assert row["model_version_id"] == item["model_version_id"]
     assert row["generated_at"] == item["generated_at"]
     assert float(row["probability"]) == pytest.approx(item["probability"])
+
+
+def test_directories_limit_roles_fields_and_inactive_accounts(administration_client):
+    client = administration_client
+    admin = _headers(client, "admin@example.test", "admin-pass")
+    advisor = _headers(client, "advisor@example.test", "advisor-pass")
+    assert client.get("/admin/users", headers=advisor).status_code == 403
+    assert client.get("/assignees", headers=admin).status_code == 403
+    assert client.get("/assignees").status_code == 401
+    with connection_scope() as db:
+        db.execute("INSERT INTO users (email, full_name, password_hash, role, is_active) "
+                   "VALUES ('off@example.test', 'Off', 'unused', 'Advisor', 0)")
+    accounts = client.get("/admin/users", headers=admin).json()
+    assert any(not row["is_active"] for row in accounts)
+    assert all(set(row) == {"id", "email", "full_name", "role", "is_active"} for row in accounts)
+    staff = client.get("/assignees", headers=advisor).json()
+    assert {row["id"] for row in staff} == {row["id"] for row in accounts if row["is_active"]}
+    assert all(set(row) == {"id", "full_name"} for row in staff)

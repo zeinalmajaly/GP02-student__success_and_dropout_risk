@@ -1,0 +1,133 @@
+pass,browser,theme,role,screen,width,axe violations,axe manual checks,chart texts,chart overflow,clipped controls or metrics,main overflow px
+initial,firefox,light,Administrator,login,1366,,,0,0,0,0
+initial,firefox,light,Administrator,login,360,,,0,0,0,0
+initial,firefox,light,Administrator,home,1366,,color-contrast,99,0,0,0
+initial,firefox,light,Administrator,home,360,,,99,0,0,0
+initial,firefox,light,Administrator,list,1366,,color-contrast,0,0,0,0
+initial,firefox,light,Administrator,list,360,,,0,0,0,0
+initial,firefox,light,Administrator,profile,1366,,,0,0,1,0
+initial,firefox,light,Administrator,profile,360,,,0,0,0,0
+initial,firefox,light,Administrator,Cohort Reports,1366,,,21,0,0,0
+initial,firefox,light,Administrator,Cohort Reports,360,,,21,0,0,0
+initial,firefox,light,Administrator,Audit Log,1366,,color-contrast,0,0,0,0
+initial,firefox,light,Administrator,Audit Log,360,,color-contrast,0,0,0,0
+initial,firefox,light,Administrator,User Management,1366,,,0,0,0,0
+initial,firefox,light,Administrator,User Management,360,,,0,0,0,0
+initial,firefox,light,Administrator,Model Information,1366,,,0,0,0,0
+initial,firefox,light,Administrator,Model Information,360,,,0,0,0,0
+initial,chrome,light,Administrator,login,1366,,,0,0,0,0
+initial,chrome,light,Administrator,login,360,,,0,0,0,0
+initial,chrome,light,Administrator,home,1366,,color-contrast,99,0,0,0
+initial,chrome,light,Administrator,home,360,,,99,0,0,0
+initial,chrome,light,Administrator,list,1366,,,0,0,0,0
+initial,chrome,light,Administrator,list,360,,,0,0,0,0
+initial,chrome,light,Administrator,profile,1366,,,0,0,0,0
+initial,chrome,light,Administrator,profile,360,,,0,0,0,0
+initial,chrome,light,Administrator,Cohort Reports,1366,,,21,0,0,0
+initial,chrome,light,Administrator,Cohort Reports,360,,,21,0,0,0
+initial,chrome,light,Administrator,Audit Log,1366,,,0,0,0,0
+initial,chrome,light,Administrator,Audit Log,360,,,0,0,0,0
+initial,chrome,light,Administrator,User Management,1366,,,0,0,0,0
+initial,chrome,light,Administrator,User Management,360,,,0,0,0,0
+initial,chrome,light,Administrator,Model Information,1366,,,0,0,0,0
+initial,chrome,light,Administrator,Model Information,360,,,0,0,0,0
+initial,msedge,light,Administrator,login,1366,,,0,0,0,0
+initial,msedge,light,Administrator,login,360,,,0,0,0,0
+initial,msedge,light,Administrator,home,1366,,,99,0,0,0
+initial,msedge,light,Administrator,home,360,,,99,0,0,0
+initial,msedge,light,Administrator,list,1366,,,0,0,0,0
+initial,msedge,light,Administrator,list,360,,,0,0,0,0
+initial,msedge,light,Administrator,profile,1366,,,0,0,0,0
+initial,msedge,light,Administrator,profile,360,,,0,0,0,0
+initial,msedge,light,Administrator,Cohort Reports,1366,,,21,0,0,0
+initial,msedge,light,Administrator,Cohort Reports,360,,,21,0,0,0
+initial,msedge,light,Administrator,Audit Log,1366,,,0,0,0,0
+initial,msedge,light,Administrator,Audit Log,360,,,0,0,0,0
+initial,msedge,light,Administrator,User Management,1366,,,0,0,0,0
+initial,msedge,light,Administrator,User Management,360,,,0,0,0,0
+initial,msedge,light,Administrator,Model Information,1366,,,0,0,0,0
+initial,msedge,light,Administrator,Model Information,360,,,0,0,0,0
+initial,firefox,light,Advisor,login,1366,,,0,0,0,0
+initial,firefox,light,Advisor,login,360,,,0,0,0,0
+initial,firefox,light,Advisor,home,1366,,color-contrast,99,0,0,0
+initial,firefox,light,Advisor,home,360,,,99,0,0,0
+initial,firefox,light,Advisor,list,1366,,,0,0,0,0
+initial,firefox,light,Advisor,list,360,,,0,0,0,0
+initial,firefox,light,Advisor,profile,1366,,,0,0,0,0
+initial,firefox,light,Advisor,profile,360,,,0,0,0,0
+initial,firefox,light,Advisor,prediction,1366,,,28,0,0,0
+initial,firefox,light,Advisor,prediction,360,,,28,0,0,0
+initial,firefox,light,Advisor,forms,1366,,,28,0,0,0
+initial,firefox,light,Advisor,forms,360,,aria-valid-attr-value,28,0,0,0
+initial,firefox,dark,Administrator,login,1366,,,0,0,0,0
+initial,firefox,dark,Administrator,login,360,,,0,0,0,0
+initial,firefox,dark,Administrator,home,1366,,color-contrast,99,0,0,0
+initial,firefox,dark,Administrator,home,360,,,99,0,0,0
+initial,firefox,dark,Administrator,list,1366,,color-contrast,0,0,0,0
+initial,firefox,dark,Administrator,list,360,,,0,0,0,0
+initial,firefox,dark,Administrator,profile,1366,,,0,0,0,0
+initial,firefox,dark,Administrator,profile,360,,,0,0,0,0
+initial,firefox,dark,Administrator,Cohort Reports,1366,,,21,0,0,0
+initial,firefox,dark,Administrator,Cohort Reports,360,,,21,0,0,0
+initial,firefox,dark,Administrator,Audit Log,1366,,color-contrast,0,0,0,0
+initial,firefox,dark,Administrator,Audit Log,360,,color-contrast,0,0,0,0
+initial,firefox,dark,Administrator,User Management,1366,,,0,0,0,0
+initial,firefox,dark,Administrator,User Management,360,,,0,0,0,0
+initial,firefox,dark,Administrator,Model Information,1366,,,0,0,0,0
+initial,firefox,dark,Administrator,Model Information,360,,,0,0,0,0
+initial,chrome,dark,Administrator,login,1366,,,0,0,0,0
+initial,chrome,dark,Administrator,login,360,,,0,0,0,0
+initial,chrome,dark,Administrator,home,1366,,color-contrast,99,0,0,0
+initial,chrome,dark,Administrator,home,360,,,99,0,0,0
+initial,chrome,dark,Administrator,list,1366,,,0,0,0,0
+initial,chrome,dark,Administrator,list,360,,,0,0,0,0
+initial,chrome,dark,Administrator,profile,1366,,,0,0,0,0
+initial,chrome,dark,Administrator,profile,360,,,0,0,0,0
+initial,chrome,dark,Administrator,Cohort Reports,1366,,,21,0,0,0
+initial,chrome,dark,Administrator,Cohort Reports,360,,,21,0,0,0
+initial,chrome,dark,Administrator,Audit Log,1366,,,0,0,0,0
+initial,chrome,dark,Administrator,Audit Log,360,,,0,0,0,0
+initial,chrome,dark,Administrator,User Management,1366,,,0,0,0,0
+initial,chrome,dark,Administrator,User Management,360,,,0,0,0,0
+initial,chrome,dark,Administrator,Model Information,1366,,,0,0,0,0
+initial,chrome,dark,Administrator,Model Information,360,,,0,0,0,0
+initial,msedge,dark,Administrator,login,1366,,,0,0,0,0
+initial,msedge,dark,Administrator,login,360,,,0,0,0,0
+initial,msedge,dark,Administrator,home,1366,,color-contrast,99,0,0,0
+initial,msedge,dark,Administrator,home,360,,,99,0,0,0
+initial,msedge,dark,Administrator,list,1366,,,0,0,0,0
+initial,msedge,dark,Administrator,list,360,,,0,0,0,0
+initial,msedge,dark,Administrator,profile,1366,,,0,0,0,0
+initial,msedge,dark,Administrator,profile,360,,,0,0,0,0
+initial,msedge,dark,Administrator,Cohort Reports,1366,,,21,0,0,0
+initial,msedge,dark,Administrator,Cohort Reports,360,,,21,0,0,0
+initial,msedge,dark,Administrator,Audit Log,1366,,,0,0,0,0
+initial,msedge,dark,Administrator,Audit Log,360,,,0,0,0,0
+initial,msedge,dark,Administrator,User Management,1366,,,0,0,0,0
+initial,msedge,dark,Administrator,User Management,360,,,0,0,0,0
+initial,msedge,dark,Administrator,Model Information,1366,,,0,0,0,0
+initial,msedge,dark,Administrator,Model Information,360,,,0,0,0,0
+initial,firefox,dark,Advisor,login,1366,,,0,0,0,0
+initial,firefox,dark,Advisor,login,360,,,0,0,0,0
+initial,firefox,dark,Advisor,home,1366,,color-contrast,99,0,0,0
+initial,firefox,dark,Advisor,home,360,,,99,0,0,0
+initial,firefox,dark,Advisor,list,1366,,color-contrast,0,0,0,0
+initial,firefox,dark,Advisor,list,360,,,0,0,0,0
+initial,firefox,dark,Advisor,profile,1366,,,0,0,0,0
+initial,firefox,dark,Advisor,profile,360,,,0,0,0,0
+initial,firefox,dark,Advisor,prediction,1366,,,28,0,0,0
+initial,firefox,dark,Advisor,prediction,360,,,28,0,0,0
+initial,firefox,dark,Advisor,forms,1366,color-contrast,,28,0,0,0
+initial,firefox,dark,Advisor,forms,360,,,28,0,0,0
+retest,firefox,light,Advisor,profile,1366,,,0,0,0,0
+retest,firefox,light,Advisor,profile,360,,,0,0,0,0
+retest,firefox,light,Advisor,prediction,1366,,,28,0,0,0
+retest,firefox,light,Advisor,prediction,360,,,28,0,0,0
+retest,firefox,light,Advisor,forms,1366,,,28,0,0,0
+retest,firefox,light,Advisor,forms,360,,,28,0,0,0
+retest,firefox,dark,Advisor,profile,1366,,,0,0,0,0
+retest,firefox,dark,Advisor,profile,360,,,0,0,0,0
+retest,firefox,dark,Advisor,prediction,1366,,,28,0,0,0
+retest,firefox,dark,Advisor,prediction,360,,,28,0,0,0
+retest,firefox,dark,Advisor,forms,1366,,,28,0,0,0
+retest,firefox,dark,Advisor,forms,360,,,28,0,0,0

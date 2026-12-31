@@ -4,11 +4,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime
 from math import isfinite
+from textwrap import wrap
 from typing import Any
 
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+
+from src.dashboard.labels import CATEGORIES, category_label, course_label
 
 OUTCOME_COLORS = {"Dropout": "#f2b3a5", "Enrolled": "#f4d68e", "Graduate": "#a5d8c7"}
 
@@ -138,6 +141,13 @@ def apply_theme() -> None:
             color: inherit;
         }
 
+        .prediction-saved {
+            background: #dcfce7;
+            color: #14532d;
+            border-left: 4px solid #166534;
+            border-radius: .5rem;
+            padding: .9rem 1rem;
+        }
         .dashboard-kicker { font-size: .78rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
         .dashboard-title { font-size: 2rem; font-weight: 750; margin: .15rem 0 .35rem; }
         .dashboard-subtitle { color: inherit; line-height: 1.55; margin-bottom: 1.5rem; max-width: 72rem; }
@@ -188,6 +198,19 @@ def apply_theme() -> None:
             [data-testid="stForm"] { padding: .8rem .75rem .6rem; }
         }
 
+        [data-testid="stMetricValue"] > div, [data-testid="stMetricLabel"] p {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+        [data-testid="stMetricValue"] > div { font-size: clamp(1.1rem, 2vw, 2rem); }
+        @media (max-width: 520px) {
+            .stMainBlockContainer { padding-inline: 1rem; }
+            .stMain :is(h1,h2,h3,p,button) { overflow-wrap: anywhere; }
+        }
+        [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
+            white-space: normal !important;
+            overflow-wrap: anywhere;
+        }
         </style>""",
         unsafe_allow_html=True,
     )
@@ -268,7 +291,7 @@ def risk_level_chart(counts: Mapping[str, int]) -> None:
     )
     fig.update_yaxes(rangemode="tozero", automargin=True)
     _apply_chart_contrast(fig)
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False, "responsive": True})
 
 
 def model_performance_summary(summary: object) -> None:
@@ -325,7 +348,7 @@ def model_performance_summary(summary: object) -> None:
                 })
         if rows:
             st.markdown("#### Held-out per-class metrics")
-            st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
     weaknesses = summary.get("performance_weaknesses")
     if isinstance(weaknesses, list) and weaknesses:
@@ -391,7 +414,7 @@ def outcome_chart(counts: Mapping[str, int]) -> None:
         autosize=True,
     )
     _apply_chart_contrast(fig)
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False, "responsive": True})
 
 
 def outcome_bar_chart(counts: Mapping[str, int]) -> None:
@@ -424,7 +447,7 @@ def outcome_bar_chart(counts: Mapping[str, int]) -> None:
     )
     fig.update_yaxes(rangemode="tozero", automargin=True)
     _apply_chart_contrast(fig)
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False, "responsive": True})
 
 
 def global_feature_importance_chart(result: Mapping[str, Any]) -> None:
@@ -473,20 +496,23 @@ def global_feature_importance_chart(result: Mapping[str, Any]) -> None:
         title="Global Feature Importance",
         title_x=0.01,
         showlegend=False,
-        xaxis_title="Overall Model Importance (average contribution score)",
+        xaxis_title="Mean absolute SHAP",
         yaxis_title=None,
         margin=dict(t=55, b=55, l=24, r=42),
-        height=max(420, 35 * len(features) + 100),
+        height=max(420, 66 * len(features) + 100),
     )
     fig.update_yaxes(
         categoryorder="array",
         categoryarray=list(reversed(data["Feature"].tolist())),
+        tickmode="array",
+        tickvals=data["Feature"].tolist(),
+        ticktext=["<br>".join(wrap(name, 16)) for name in data["Feature"]],
         tickfont=dict(size=11),
         automargin=True,
     )
-    fig.update_xaxes(rangemode="tozero", automargin=True)
+    fig.update_xaxes(range=[0, max(data["Mean absolute SHAP contribution"].max() * 1.55, 1e-9)], automargin=True, nticks=4)
     _apply_chart_contrast(fig)
-    st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False, "responsive": True})
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False, "responsive": True})
 
 
 def students_table(items: list[dict[str, Any]]) -> None:
@@ -496,7 +522,7 @@ def students_table(items: list[dict[str, Any]]) -> None:
     frame = pd.DataFrame(items).rename(columns={
         "student_id": "Student ID", "synthetic_name": "Student", "course": "Course", "outcome": "Outcome"
     })
-    st.dataframe(frame, use_container_width=True, hide_index=True)
+    st.dataframe(frame, width="stretch", hide_index=True)
 
 
 def decision_support_notice() -> None:
@@ -565,7 +591,7 @@ def prediction_result(prediction: Mapping[str, Any], chart_instance: str = "main
             )
             st.plotly_chart(
                 fig,
-                use_container_width=True,
+                width="stretch",
                 config={"displayModeBar": False, "responsive": True},
                 key=f"prediction_probabilities_{safe_instance}_{safe_identity}",
             )
@@ -720,6 +746,10 @@ def prediction_explanation(prediction: Mapping[str, Any]) -> None:
             raw_value = factor.get("feature_value")
             if raw_value is None or (isinstance(raw_value, float) and pd.isna(raw_value)):
                 feature_value = "Not available"
+            elif factor["feature_name"] == "Course":
+                feature_value = course_label(raw_value)
+            elif factor["feature_name"] in CATEGORIES:
+                feature_value = category_label(factor["feature_name"], raw_value)
             elif isinstance(raw_value, float) and raw_value.is_integer():
                 feature_value = f"{raw_value:.0f}"
             else:

@@ -79,6 +79,8 @@ def test_failed_prediction_request_does_not_leave_old_result_as_current(monkeypa
             return []
         if method == "POST" and path == "/students/STU001/predictions":
             raise api_client.APIError("Model unavailable", 503)
+        if path == "/assignees":
+            return [{"id": 1, "full_name": "Advisor"}]
         raise AssertionError(f"Unexpected API request: {method} {path}")
 
     monkeypatch.setattr(api_client.APIClient, "_request", request)
@@ -138,6 +140,8 @@ def test_successful_prediction_is_added_to_review_selector_immediately(monkeypat
             }
         if path == "/students/STU001/follow-ups":
             return []
+        if path == "/assignees":
+            return [{"id": 1, "full_name": "Advisor"}]
         raise AssertionError(f"Unexpected API request: {method} {path}")
 
     monkeypatch.setattr(api_client.APIClient, "_request", request)
@@ -171,6 +175,8 @@ def test_prediction_page_handles_empty_student_search_results(monkeypatch):
     def request(self, method, path, **kwargs):
         if path == "/students":
             return {"items": [], "page": 1, "page_size": 50, "total": 0, "total_pages": 0}
+        if path == "/assignees":
+            return [{"id": 1, "full_name": "Advisor"}]
         raise AssertionError(f"Unexpected API request: {method} {path}")
 
     monkeypatch.setattr(api_client.APIClient, "_request", request)
@@ -208,6 +214,8 @@ def test_student_profile_shortcut_opens_selected_prediction_workflow(monkeypatch
             }
         if path in {"/students/STU001/predictions", "/students/STU001/follow-ups"}:
             return []
+        if path == "/assignees":
+            return [{"id": 1, "full_name": "Advisor"}]
         raise AssertionError(f"Unexpected API request: {method} {path}")
 
     monkeypatch.setattr(api_client.APIClient, "_request", request)
@@ -537,6 +545,8 @@ def test_prediction_review_dropdown_uses_readable_context_and_keeps_uuid_value(m
             return {"student_id": "STU0001", "synthetic_name": "Student One", "course": "171", "features": {}}
         if path == "/students/STU0001/follow-ups":
             return []
+        if path == "/assignees":
+            return [{"id": 1, "full_name": "Advisor"}]
         raise AssertionError(f"Unexpected API request: {method} {path}")
 
     monkeypatch.setattr(api_client.APIClient, "_request", request)
@@ -587,6 +597,8 @@ def test_prediction_review_actions_keep_uuid_for_api_requests(monkeypatch, actio
             return []
         if method == "POST" and path.startswith(f"/predictions/{prediction_id}/"):
             return {"ok": True}
+        if path == "/assignees":
+            return [{"id": 1, "full_name": "Advisor"}]
         raise AssertionError(f"Unexpected API request: {method} {path}")
 
     monkeypatch.setattr(api_client.APIClient, "_request", request)
@@ -660,7 +672,7 @@ def test_outcome_charts_use_real_counts_and_show_percentages(monkeypatch):
     assert list(donut.data[0].values) == [2, 3, 5]
     assert list(donut.data[0].labels) == ["Dropout", "Enrolled", "Graduate"]
     assert donut.data[0].texttemplate == "%{value:,}<br>%{percent}"
-    assert donut_kwargs["use_container_width"] is True
+    assert donut_kwargs["width"] == "stretch"
     bars, bar_kwargs = rendered[1]
     assert sum(int(value) for trace in bars.data for value in trace.y) == 10
     assert all("Share:" in trace.hovertemplate for trace in bars.data)
@@ -691,7 +703,7 @@ def test_global_importance_chart_sorts_features_and_uses_requested_axis_label(mo
     assert figure.layout.title.text == "Global Feature Importance"
     assert figure.layout.title.font.color is None
     assert figure.layout.yaxis.tickfont.color is None
-    assert figure.layout.xaxis.title.text == "Overall Model Importance (average contribution score)"
+    assert figure.layout.xaxis.title.text == "Mean absolute SHAP"
     assert options["config"]["responsive"] is True
 
 

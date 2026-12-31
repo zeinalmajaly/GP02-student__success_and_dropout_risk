@@ -107,7 +107,9 @@ def _make_classifier(name: str) -> Any:
     """Create a fresh candidate estimator from the documented parameters."""
     params = MODEL_PARAMETERS[name]
     if name == "logistic_regression":
-        return LogisticRegression(**params)
+        # Preserve the published C parameter in metadata and use its reciprocal at fit time.
+        options = params.copy()
+        return LogisticRegression(alpha=1 / options.pop("C"), **options)
     if name == "random_forest":
         return RandomForestClassifier(**params)
     raise TrainingError(f"Unknown model candidate: {name}.")

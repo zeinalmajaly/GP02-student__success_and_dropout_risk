@@ -127,6 +127,14 @@ class APIClient:
             "GET", "/reports/cohort/export", params=params, _response_format="text"
         )
 
+    def accounts(self) -> list[dict[str, Any]]:
+        self._require_token()
+        return self._request("GET", "/admin/users")
+
+    def assignees(self) -> list[dict[str, Any]]:
+        self._require_token()
+        return self._request("GET", "/assignees")
+
     def create_user(
         self, *, email: str, full_name: str, password: str, role: str
     ) -> dict[str, Any]:

@@ -1,5 +1,9 @@
 # SE-GP02: AI Student Success and Dropout-Risk Support System
 
+[Dashboard user guide for Advisors and Administrators](docs/user_guide.md)
+
+For a new dashboard database, follow the [full UCI import instructions](docs/release_checklist.md#clean-windows-demo). The unfiltered dashboard should show 4,424 students.
+
 ## ML release setup
 
 **Application v1.0.0 uses model `student-outcome-v0.2.0`.** Read the [Member 2 report chapter](docs/report.md) or [four-page PDF contribution](docs/member2_ml_v1.0.0.pdf), [model limitations](docs/v0.5.0_model_limitations.md) and [final ML test evidence](docs/testing.md#v100-member-2-release-verification). The 664-row held-out evaluation is separate from dashboard cohort counts. The demonstration can include training records.
@@ -332,6 +336,10 @@ python -m pytest tests/ -v --cov=src --cov-report=term-missing
 ```
 
 ### Automated Testing Results
+
+The [usability verification run](docs/testing.md#release-audit-evidence) passed 285 tests with 79% overall statement coverage and 87.2% dashboard coverage.
+
+#### Historical administration increment
 
 | Metric | Result |
 |--------|--------|

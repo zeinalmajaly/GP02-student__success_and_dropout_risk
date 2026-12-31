@@ -134,3 +134,7 @@ Open any `.drawio` file with [diagrams.net](https://app.diagrams.net/) to view o
 - Use synthetic/demo student data in development, reports, screenshots, and exports.
 - Document model evaluation, limitations, and the explanation method in the model/report materials.
 - Do not commit the raw UCI dataset or model artifacts unless the repository's data and release instructions explicitly call for a small approved artifact.
+
+## Dashboard account selectors
+
+The [API](../src/api/main.py) checks roles before reading the directory. Administrator-only `GET /admin/users` returns ID, full name, email, role and active status, including inactive accounts for reactivation. Advisor-only `GET /assignees` returns IDs and names of active staff. The write endpoints still validate account changes and assignments. Neither response includes credentials. The [workflow module](../src/dashboard/workflows.py) renders reviews and follow-ups. [Display labels](../src/dashboard/labels.py) preserve the raw codes used for filtering, inference and CSV export.
