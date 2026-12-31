@@ -112,11 +112,11 @@ Model outputs are decision-support estimates for human review. They are not auto
 
 ### Use the retained model
 
-Follow the [isolated installation and registration instructions](../README.md#ml-release-setup). The repository already contains `models/student-outcome-v0.2.0/`. Serving requires the saved pipeline, adjacent metadata and matched SHAP companions. It requires no training CSV or fitting.
+Follow the [isolated installation and registration instructions](../PROJECT_GUIDE.md#ml-release-setup). The repository already contains `models/student-outcome-v0.2.0/`. Serving requires the saved pipeline, adjacent metadata and matched SHAP companions. It requires no training CSV or fitting.
 
 ### Optional independent training and evaluation
 
-From the repository root, extract the original semicolon-delimited [UCI 697 dataset](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success) to `data/raw/data.csv`. Re-exporting it can change its fingerprint. The commands below use the verification environment from the 2026-12-29 run. For a fresh [release setup](../README.md#ml-release-setup), change only the interpreter path to `.\.venv-release\Scripts\python.exe`. Each run creates a unique temporary root. The experiment version is separate from the registry and the production directory.
+From the repository root, extract the original semicolon-delimited [UCI 697 dataset](https://archive.ics.uci.edu/dataset/697/predict+students+dropout+and+academic+success) to `data/raw/data.csv`. Re-exporting it can change its fingerprint. The commands below use the verification environment from the 2026-12-29 run. For a fresh [release setup](../PROJECT_GUIDE.md#ml-release-setup), change only the interpreter path to `.\.venv-release\Scripts\python.exe`. Each run creates a unique temporary root. The experiment version is separate from the registry and the production directory.
 
 ```powershell
 $python = ".\data\processed\verify-1c25522\Scripts\python.exe"

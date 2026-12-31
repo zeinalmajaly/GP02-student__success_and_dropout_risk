@@ -58,7 +58,7 @@ Include the split seed and sample counts/class distribution for every partition.
 
 Record the UCI dataset ID, retrieval date, dataset fingerprint (where available), feature allowlist, excluded features, target labels, preprocessing configuration, split proportions and seed, package versions, model class/parameters, evaluation results, intended use, and limitations. Training and evaluation should be runnable by documented commands and deterministic where the libraries permit. Record any nondeterminism or environment dependence.
 
-Use the [release environment](../README.md#ml-release-setup) for the retained model. For a new experiment, follow the [separate output and version commands](model_evaluation.md#optional-independent-training-and-evaluation). The default directory already exists in this checkout. `src.ml.train.train_and_save()` refuses existing versions and writes only the new pipeline and metadata. The historical Python alias `train_and_publish` has the same file-only behavior. Evaluation writes reports under the experimental version. SQLite registration is a separate operation.
+Use the [release environment](../PROJECT_GUIDE.md#ml-release-setup) for the retained model. For a new experiment, follow the [separate output and version commands](model_evaluation.md#optional-independent-training-and-evaluation). The default directory already exists in this checkout. `src.ml.train.train_and_save()` refuses existing versions and writes only the new pipeline and metadata. The historical Python alias `train_and_publish` has the same file-only behavior. Evaluation writes reports under the experimental version. SQLite registration is a separate operation.
 
 ### Training verification (FR-11, NFR-12, NFR-16)
 

@@ -43,4 +43,4 @@ In the second terminal run the dashboard. Open http://127.0.0.1:8501 and verify 
 - [ ] Get team review of the README, author aliases, final report, contribution counts and AI disclosures. Review `docs/se_report_group_02.pdf`, `docs/report.md`, and the styled Member 2 PDF `docs/member2_ml_v1.0.0.pdf`.
 - [x] Confirm [GitHub Actions](https://github.com/zeinalmajaly/SE-GP02/actions/runs/52786694753) passed at f4317f1.
 - [x] Locate the existing v1.0.0 tag at 441d334. It predates the [dashboard corrections](dashboard_verification.md).
-- [ ] Confirm team approval and agree which report to submit. The current ten-page PDF differs from the tagged three-page copy. Both lack the mandatory README first page. Correct the report and check it against the approved README. Record the approved revision with the release owner.
+- [ ] Confirm team approval and agree which report to submit. The current ten-page PDF differs from the tagged three-page copy. The working PDF opens with the six-section README. The tagged PDF still lacks it. Record the approved revision with the release owner.

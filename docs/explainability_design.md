@@ -38,7 +38,7 @@ The design keeps prediction and explanation tied to one resolved artifact versio
 
 ### 3.3 Generate the companion for a new forest
 
-Use the [verified Windows environment](../README.md#ml-release-setup) and the [isolated training procedure](model_evaluation.md#optional-independent-training-and-evaluation). Run the following from the repository root after training, with the same `$python`, `$root`, `$version` and `$csv`. Only a trusted Random Forest can use the current SHAP service. The generator reads the pipeline checksum and training metadata without fitting a model or accessing the application database.
+Use the [verified Windows environment](../PROJECT_GUIDE.md#ml-release-setup) and the [isolated training procedure](model_evaluation.md#optional-independent-training-and-evaluation). Run the following from the repository root after training, with the same `$python`, `$root`, `$version` and `$csv`. Only a trusted Random Forest can use the current SHAP service. The generator reads the pipeline checksum and training metadata without fitting a model or accessing the application database.
 
 ```powershell
 $dir = Join-Path $root $version

@@ -171,7 +171,7 @@ For frontend and backend review, compare the [API contract](../src/README.md#mod
 
 ## Member 2 release compatibility checks, 2026-12-29
 
-On `main` with changes based on `1c25522`, a new Windows x64 CPython 3.13.0 virtual environment installed `requirements-dev.txt` including the runtime requirements. `python -m pip check` found no broken dependencies. The [60 resolved packages](../constraints-win-py313.txt) include pandas 3.1.2, NumPy 2.6.0, SciPy 1.18.1, scikit-learn 1.10.0, joblib 1.6.0, SHAP 0.54.1 and pytest 9.2.0. A local pip dry run verified the constraints against both requirement files. See [release setup](../README.md#ml-release-setup).
+On `main` with changes based on `1c25522`, a new Windows x64 CPython 3.13.0 virtual environment installed `requirements-dev.txt` including the runtime requirements. `python -m pip check` found no broken dependencies. The [60 resolved packages](../constraints-win-py313.txt) include pandas 3.1.2, NumPy 2.6.0, SciPy 1.18.1, scikit-learn 1.10.0, joblib 1.6.0, SHAP 0.54.1 and pytest 9.2.0. A local pip dry run verified the constraints against both requirement files. See [release setup](../PROJECT_GUIDE.md#ml-release-setup).
 
 `python -m pytest tests -q --disable-warnings --tb=short` completed with **201 passed, 0 failed, 5 warnings in 111.53 seconds**. The suite includes synthetic fitted fixtures. The production model and SHAP background retained their original checksums.
 
